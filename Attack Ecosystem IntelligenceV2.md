@@ -645,7 +645,7 @@ both, the technique cannot function.
 // Author: Ala Dabat
 // Platform: Microsoft Defender XDR Advanced Hunting
 // Table: DeviceImageLoadEvents (primary) · DeviceFileEvents (prevalence join)
-// MITRE: T1574.002 (DLL Side-Loading)
+// MITRE: T1574.001 (DLL side-loading; was T1574.002 before ATT&CK v17)
 // Minimum Truth: Signed binary loaded DLL from user-writable path
 // ============================================================================
 

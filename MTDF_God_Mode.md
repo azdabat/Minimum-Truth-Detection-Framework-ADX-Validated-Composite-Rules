@@ -73,7 +73,7 @@ This framework formalizes a **hybrid architecture**: deploying optimized, single
     * 🔴 **MSHTA Proxy Execution (T1218.005):** Launching Microsoft HTML Applications (`mshta.exe`) via network URLs or local shares to run malicious inline scripts directly inside trusted memory frames.
 
 ### 2. Windows Management Instrumentation (WMI) Execution
-* **Blue Team Rationale:** Substrate-First. When WMI executes payloads via permanent event subscriptions, it runs inside the kernel repository space. WScript (`scrcons.exe`) loads script engines directly into its process context. No userland child process is spawned. The execution substrate itself *is* the detection anchor.
+* **Blue Team Rationale:** Substrate-First. When WMI executes payloads via permanent event subscriptions, it runs inside the kernel repository space. The WMI scripting event consumer host (`scrcons.exe`) loads script engines directly into its process context. No userland child process is spawned. The execution substrate itself *is* the detection anchor.
 * **Primary Composite Sensor:**
     ```kql
     // PHASE 1: MINIMUM TRUTH
@@ -294,7 +294,7 @@ This framework formalizes a **hybrid architecture**: deploying optimized, single
     ```
 
 * **Cousin Surfaces (Adjacent Substrates):**
-    * 🔴 **WMI Inter-Process Remote Execution (T1021.003):** Moving laterally by passing DCOM commands over Port 135, forcing `WmiPrvSE.exe` on the destination host to run custom command strings.
+    * 🔴 **WMI Inter-Process Remote Execution (T1047):** Moving laterally by passing DCOM commands over Port 135, forcing `WmiPrvSE.exe` on the destination host to run custom command strings.
     * 🔴 **WinRM PowerShell Session Execution (T1021.006):** Executing code remotely inside management sessions using the Windows Remote Management engine over Ports 5985/5986.
 
 ### 2. Authentication Replay Material Misuse
@@ -600,7 +600,7 @@ DeviceProcessEvents
 // Followed by prevalence and scoring...
 Cousin Surfaces (Adjacent Substrates):
 
-🔴 WMI Remote Execution (T1021.003): Red Team TTP: Pivoting to WMI (Port 135) when SMB is blocked, forcing WmiPrvSE.exe to spawn cmd.exe on the target.
+🔴 WMI Remote Execution (T1047): Red Team TTP: Pivoting to WMI (Port 135) when SMB is blocked, forcing WmiPrvSE.exe to spawn cmd.exe on the target.
 
 🔴 WinRM (T1021.006): Red Team TTP: Using Invoke-Command to execute code inside wsmprovhost.exe via Port 5985.
 
@@ -664,8 +664,8 @@ Code snippet
 AuditLogs
 | where OperationName in~ ("Consent to application", "Add delegated permission grant")
 | where Result =~ "success"
-| mv-expand TargetResources[0].modifiedProperties
-| where tostring(TargetResources[0].modifiedProperties.newValue) has_any ("Mail.ReadWrite", "Directory.ReadWrite.All", "RoleManagement.ReadWrite.Directory")
+| mv-expand MP = TargetResources[0].modifiedProperties
+| where tostring(MP.newValue) has_any ("Mail.ReadWrite", "Directory.ReadWrite.All", "RoleManagement.ReadWrite.Directory")
 🌟 Novel Research & Emerging Threats
 1. SilverFox / ValleyRAT (BYOVD Kill Chain)
 Threat Profile: Legitimate app sideloads malicious DLL -> Spawns obfuscated kernel installer -> Drops vulnerable .sys -> Clears EDR callbacks.

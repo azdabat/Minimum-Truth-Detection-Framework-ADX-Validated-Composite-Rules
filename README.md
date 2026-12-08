@@ -228,7 +228,7 @@ Traditional monolithic rule:
 
 **Filter Before You Join.** Never join two raw tables. Reduce the primary table to its most critical subset — the truth — before asking for context. A query filtering `DeviceRegistryEvents` to three specific key paths before a pre-summarised prevalence join runs in seconds on a 100k estate. The same query joining raw `DeviceProcessEvents` times out.
 
-**Native Enrichment Over Joins.** Modern EDR schemas carry implicit context. `DeviceRegistryEvents` already contains `InitiatingProcessFileName`, `InitiatingProcessSHA256`, `InitiatingProcessSigner`, and `InitiatingProcessVersionInfoCompanyName`. Mapping these native fields eliminates the `DeviceProcessEvents` join entirely — zero memory pressure, full process context.
+**Native Enrichment Over Joins.** Modern EDR schemas carry implicit context. `DeviceRegistryEvents` already contains `InitiatingProcessFileName`, `InitiatingProcessSHA256`, `InitiatingProcessSHA1`, and `InitiatingProcessVersionInfoCompanyName`. Mapping these native fields eliminates the `DeviceProcessEvents` join entirely — zero memory pressure, full process context.
 
 **Contextual Scoring, Not Binary Alerts.** Once truth is established, route surviving data through a convergence matrix. A cumulative risk score prevents dangerous truths from being suppressed when a safe signal is present, and prevents noise from being elevated when a dangerous signal is absent.
 
@@ -252,7 +252,7 @@ FinalScore                    = 160  →  CRITICAL
 
 Every detection begins with a choice: anchor on the **execution substrate itself**, or anchor on a **malicious primitive** performed by that substrate. Choosing the wrong strategy is a primary cause of detection failure at scale.
 
-```GOD
+```text
 ┌─────────────────────────────────────────┬───────────────────────────────────────────┐
 │  SUBSTRATE-FIRST                        │  INTENT-FIRST                             │
 │                                         │                                           │
@@ -279,7 +279,7 @@ graph TD
 
 ### Substrate-First — The Canonical Case: WMI Fileless Execution
 
-In a WMI Permanent Event Subscription attack, an adversary registers a malicious `ActiveScriptEventConsumer`. When triggered, Windows Script Host (`scrcons.exe`) loads a script engine DLL — `vbscript.dll`, `jscript.dll`, or `scrobj.dll` — directly into process memory.
+In a WMI Permanent Event Subscription attack, an adversary registers a malicious `ActiveScriptEventConsumer`. When triggered, the WMI scripting event consumer host (`scrcons.exe`) loads a script engine DLL — `vbscript.dll`, `jscript.dll`, or `scrobj.dll` — directly into process memory.
 
 **There is no child process. No command-line argument. No file written to disk.**
 
@@ -380,8 +380,8 @@ graph LR
 
 | Technique | Minimum Truth Anchor | Anchoring Strategy | MITRE | Cousin Techniques | Cousin MITRE |
 |-----------|---------------------|--------------------|-------|-------------------|--------------|
-| SMB Service Execution | `services.exe` spawning uncommon child binary | Intent-First | T1021.002 | WMI Remote Exec · WinRM · DCOM | T1021.003 · T1021.006 · T1021.003 |
-| WMI Remote Execution | `WmiPrvSE.exe` spawning cmd/powershell | Substrate-First | T1021.003 | PsExec · AT Scheduler · WMIC | T1021.002 · T1053.005 |
+| SMB Service Execution | `services.exe` spawning uncommon child binary | Intent-First | T1021.002 | WMI Remote Exec · WinRM · DCOM | T1047 · T1021.006 · T1021.003 |
+| WMI Remote Execution | `WmiPrvSE.exe` spawning cmd/powershell | Substrate-First | T1047 | PsExec · AT Scheduler · WMIC | T1021.002 · T1053.005 |
 | Pass-the-Hash | Network logon type 3 without interactive logon | Substrate-First | T1550.002 | Pass-the-Ticket · Overpass-the-Hash | T1550.003 · T1550.002 |
 
 ### Credential Access Ecosystem
@@ -398,8 +398,8 @@ graph LR
 |-----------|---------------------|--------------------|-------|-------------------|--------------|
 | PowerShell Abuse | `-enc` / `IEX` / `VirtualAlloc` primitives | Intent-First | T1059.001 | WScript · CScript · mshta execution | T1059.005 · T1218.005 |
 | mshta.exe Proxy Exec | `mshta.exe` with `http://` or `vbscript:` argument | Intent-First | T1218.005 | regsvr32 Squiblydoo · rundll32 | T1218.010 · T1218.011 |
-| certutil.exe Decode | `certutil.exe -decode` or `-urlcache` invocation | Intent-First | T1140 | bitsadmin · curl · PowerShell WebRequest | T1197 · T1059.001 |
-| DLL Sideloading | Signed binary loads DLL from user-writable path | Substrate-First (correlation required) | T1574.002 | DLL Search Order Hijack · Phantom DLL | T1574.001 · T1574.002 |
+| certutil.exe Decode | `certutil.exe -decode` or `-urlcache` invocation | Intent-First | T1140 · T1105 | bitsadmin · curl · PowerShell WebRequest | T1197 · T1059.001 |
+| DLL Sideloading | Signed binary loads DLL from user-writable path | Substrate-First (correlation required) | T1574.001 | DLL Search Order Hijack · Phantom DLL | T1574.001 (side-loading merged into T1574.001 in ATT&CK v17) |
 
 ### Defense Evasion Ecosystem
 
@@ -420,7 +420,7 @@ graph LR
 
 | Technique | Minimum Truth Anchor | Anchoring Strategy | MITRE | Cousin Techniques | Cousin MITRE |
 |-----------|---------------------|--------------------|-------|-------------------|--------------|
-| LOLBin Exfiltration | `bitsadmin /transfer` or `certutil -urlcache` to external | Intent-First | T1197 · T1041 | PowerShell `Invoke-WebRequest` POST | T1059.001 |
+| LOLBin Exfiltration | `bitsadmin /transfer /upload` to external | Intent-First | T1197 · T1041 | PowerShell `Invoke-WebRequest` POST | T1059.001 |
 | Cloud Storage Exfil | Bulk OneDrive/SharePoint download spike vs user baseline | Substrate-First (deviation) | T1567.002 | Archive staging before exfil (`7z`/`rar`) | T1560.001 |
 
 ---
@@ -455,8 +455,8 @@ AuditLogs
     "Add app role assignment grant to service principal"
 )
 | where Result =~ "success"
-| mv-expand TargetResources[0].modifiedProperties
-| where tostring(TargetResources[0].modifiedProperties.newValue) has_any (
+| mv-expand MP = TargetResources[0].modifiedProperties
+| where tostring(MP.newValue) has_any (
     "Mail.ReadWrite",
     "Directory.ReadWrite.All",
     "AppRoleAssignment.ReadWrite.All",
@@ -813,32 +813,34 @@ union P_Execution, P_Persistence, P_DriverStaging, P_Network
 
 > Always-on coverage. High-value truths. SOC-safe baselines for any regulated enterprise.
 
-| Ecosystem | Minimum Truth Sensor | Composite Built | Reinforcement Tuned | Atomic Validated | Maturity |
-|-----------|----------------------|-----------------|---------------------|------------------|----------|
-| **PowerShell Execution & Abuse** | Script execution + encoded/runtime intent | ✅ Yes | ⚠️ Partial | ⚠️ In Progress | MED |
-| **Registry Autoruns (Run/RunOnce)** | RegistryValueSet on logon trigger keys | ✅ Yes | ✅ Strong | ✅ Tested | HIGH |
-| **Scheduled Tasks (CLI Creation)** | `schtasks.exe /create` process truth | ✅ Yes | ✅ Strong | ✅ Tested | HIGH |
-| **Scheduled Tasks (Silent TaskCache)** | TaskCache persistence without schtasks.exe | ✅ Yes | ⚠️ Needs Noise Calibration | ⚠️ In Progress | MED |
-| **Service Persistence (ImagePath)** | Service registry ImagePath modification | ⚠️ Partial | ❌ Not Tuned | ❌ Not Yet | LOW |
-| **Credential Access (LSASS Surface)** | LSASS access/dump behavioural truth | ✅ Yes | ⚠️ Partial | ⚠️ In Progress | MED |
-| **NTDS / SAM Extraction** | Hive/NTDS interaction truth | ✅ Yes | ⚠️ Partial | ❌ Not Yet | MED |
-| **LOLBins Proxy Execution Core** | Signed binary misuse surface | ✅ Yes | ⚠️ Needs Baselines | ❌ Not Yet | MED |
-| **Cloud Identity Persistence (OAuth Consent)** | High-risk scope grant baseline truth | ✅ Yes | ✅ Strong | ⚠️ Tenant Validation Needed | HIGH |
+| Ecosystem | Minimum Truth Sensor | Composite Built | Reinforcement Tuned | Atomic Validated | Maturity | Receipts |
+|-----------|----------------------|-----------------|---------------------|------------------|----------|----------|
+| **PowerShell Execution & Abuse** | Script execution + encoded/runtime intent | ✅ Yes | ⚠️ Partial | ⚠️ In Progress | MED | [CI](https://github.com/azdabat/MTDF-Detection-Tests/tree/main/detections/execution/powershell_intent_first) · [CI (cradle)](https://github.com/azdabat/MTDF-Detection-Tests/tree/main/detections/command_and_control/powershell_download_cradle) |
+| **Registry Autoruns (Run/RunOnce)** | RegistryValueSet on logon trigger keys | ✅ Yes | ✅ Strong | ✅ Tested | HIGH | — |
+| **Scheduled Tasks (CLI Creation)** | `schtasks.exe /create` process truth | ✅ Yes | ✅ Strong | ✅ Tested | HIGH | [ADX run](ADX-Docker-Tests/Scheduled%20Task%20ADX%20Composite%20Test.jpg) · [rundll-aware run](LOLBins_Composite_HuntPack/02_ScheduledTask_Persistence/ADX_L2_ScheduledTask_Abuse_SCHTASKS_RUNDLL_AWARE_Classifier_Test_01.jpg) · [CI](https://github.com/azdabat/MTDF-Detection-Tests/tree/main/detections/execution/scheduled_task_abuse) |
+| **Scheduled Tasks (Silent TaskCache)** | TaskCache persistence without schtasks.exe | ✅ Yes | ⚠️ Needs Noise Calibration | ⚠️ In Progress | MED | [ADX run](LOLBins_Composite_HuntPack/02_ScheduledTask_Persistence/ADX_%29ScheduledTask_Persistence_TaskCache_RegistryTruth_COMPLETE_TEST.jpg) · [harness](Registry_Persistence_Payload_POC/Registry_Persistence_Background_Service_TaskCache_ADX_HARNESS.jpg) · [CI](https://github.com/azdabat/MTDF-Detection-Tests/tree/main/detections/persistence/registry_service_taskcache_persistence) |
+| **Service Persistence (ImagePath)** | Service registry ImagePath modification | ⚠️ Partial | ❌ Not Tuned | ❌ Not Yet | LOW | [CI (ImagePath tests)](https://github.com/azdabat/MTDF-Detection-Tests/tree/main/detections/persistence/registry_service_taskcache_persistence) |
+| **Credential Access (LSASS Surface)** | LSASS access/dump behavioural truth | ✅ Yes | ⚠️ Partial | ⚠️ In Progress | MED | [ADX run](ADX-Docker-Tests/LSASS%20Abuse%20ADX%20Test.jpg) · [CI](https://github.com/azdabat/MTDF-Detection-Tests/tree/main/detections/credential_access/lsass_credential_theft) |
+| **NTDS / SAM Extraction** | Hive/NTDS interaction truth | ✅ Yes | ⚠️ Partial | ❌ Not Yet | MED | [CI](https://github.com/azdabat/MTDF-Detection-Tests/tree/main/detections/credential_access/ntds_credential_dumping) |
+| **LOLBins Proxy Execution Core** | Signed binary misuse surface | ✅ Yes | ⚠️ Needs Baselines | ❌ Not Yet | MED | [Atomic attack run (no rule output yet)](ADX-Docker-Tests/LOLBIN%20Test%2001.jpg) |
+| **Cloud Identity Persistence (OAuth Consent)** | High-risk scope grant baseline truth | ✅ Yes | ✅ Strong | ⚠️ Tenant Validation Needed | HIGH | [ADX run](ADX-Docker-Tests/0Auth%20Consent%20Grants.jpg) |
 
 ### Tier-2 Composite Correlation Pack — Senior Threat Hunting Layer
 
 Tier-2 introduces multi-surface joins, prevalence reinforcement, kill-chain convergence, and noise suppression through context.
 
-| Ecosystem | Minimum Truth Anchor | Composite Reinforcement Layer | Status | Maturity |
-|-----------|----------------------|-------------------------------|--------|----------|
-| **Registry Hijacks (IFEO/COM/AppInit)** | Execution interception registry truth | Writable DLL + rare writer + untrusted signer | ⚠️ Partial | MED |
-| **WMI Persistence + Execution** | Subscription + anomalous consumer truth | Parent lineage break + script consumer scoring | ✅ Built | HIGH |
-| **Lateral Movement (SMB Service / PsExec)** | Remote service creation truth | File drop + inbound 445 + rare service binary | ⚠️ Partial | MED |
-| **Defense Evasion (Signed LOLBin Chains)** | Trusted parent → LOLBin baseline | Injection + ghost module + beacon reinforcement | ⚠️ POC → Composite | MED |
-| **Session / Token Misuse (Post-Consent)** | Token replay baseline truth | ASN+UA divergence + weak auth reinforcement | ✅ Built | HIGH |
-| **Ingress Tool Transfer** | Writable staging drop truth | Followed by execution + outbound comms | ⚠️ In Progress | MED |
-| **Shadow Copy Destruction (Ransomware Prep)** | vssadmin/wmic delete truth | Multi-tool convergence scoring | ❌ Missing | LOW |
-| **Archive Staging + Exfil Prep** | 7z/rar bulk staging truth | Large volume + outbound correlation | ❌ Missing | LOW |
+| Ecosystem | Minimum Truth Anchor | Composite Reinforcement Layer | Status | Maturity | Receipts |
+|-----------|----------------------|-------------------------------|--------|----------|----------|
+| **Registry Hijacks (IFEO/COM/AppInit)** | Execution interception registry truth | Writable DLL + rare writer + untrusted signer | ⚠️ Partial | MED | — |
+| **WMI Persistence + Execution** | Subscription + anomalous consumer truth | Parent lineage break + script consumer scoring | ✅ Built | HIGH | [ADX runs](WMI_ECOSYSTEM_VALIDATION/) · [CI here](tests/manifest.json) · [CI](https://github.com/azdabat/MTDF-Detection-Tests/tree/main/detections/persistence/wmi_fileless_scrcons_consumer) · [CI (WmiPrvSE)](https://github.com/azdabat/MTDF-Detection-Tests/tree/main/detections/lateral_movement/wmiprvse_remote_execution) |
+| **Lateral Movement (SMB Service / PsExec)** | Remote service creation truth | File drop + inbound 445 + rare service binary | ⚠️ Partial | MED | [ADX run](SMB_Service_Attack_POC/SMB_PsExec_Empire_FULL_ATTACK_CHAIN.jpg) · [svchost run](SMB_Services_Attack_EcoSystem/SMB_Svhosts_Empire_Attack_Time_Harness_FIX.jpg) · [CI](https://github.com/azdabat/MTDF-Detection-Tests/tree/main/detections/lateral_movement/psexec_smb_service_execution) |
+| **Defense Evasion (Signed LOLBin Chains)** | Trusted parent → LOLBin baseline | Injection + ghost module + beacon reinforcement | ⚠️ POC → Composite | MED | — |
+| **Session / Token Misuse (Post-Consent)** | Token replay baseline truth | ASN+UA divergence + weak auth reinforcement | ✅ Built | HIGH | [ADX run](ADX-Docker-Tests/0Auth%20Token%20Abuse.jpg) |
+| **Ingress Tool Transfer** | Writable staging drop truth | Followed by execution + outbound comms | ⚠️ In Progress | MED | [certutil run](ADX-Docker-Tests/CERTUTIL%20LOLBIN%20HUNTERPACK%20ADX%20RESULTS.jpg) · [cascade run](LOLBins_Composite_HuntPack/Ingress_ToolTransfer_DownloaderLOLBins_EXEC_DROP_CASCADE_ADX_Docker_Test.png) · [CI](https://github.com/azdabat/MTDF-Detection-Tests/tree/main/detections/command_and_control/lolbin_ingress_transfer) · [CI (native)](https://github.com/azdabat/MTDF-Detection-Tests/tree/main/detections/command_and_control/ingress_tool_transfer_native) |
+| **Shadow Copy Destruction (Ransomware Prep)** | vssadmin/wmic delete truth | Multi-tool convergence scoring | ❌ Missing | LOW | — |
+| **Archive Staging + Exfil Prep** | 7z/rar bulk staging truth | Large volume + outbound correlation | ❌ Missing | LOW | — |
+
+> **Receipts:** *ADX run* = the rule run in the ADX Docker lab (screenshot in this repo). *CI* = automated tests in [MTDF-Detection-Tests](https://github.com/azdabat/MTDF-Detection-Tests), run on every push. *CI here* = this repo's own pipeline. *—* = no receipt published yet.
 
 ### Tier-3 Research & Novel Threat Ecosystems
 
@@ -881,129 +883,157 @@ Score the remnant data against a contextual matrix and output with a SOC-ready H
 
 ## Composite Rule Template — Registry Persistence TaskCache
 
-The full production-grade implementation of the framework's canonical case study:
+The framework's canonical case study, as tested against real Empire and Covenant telemetry (3/3 passing) in [MTDF-Detection-Tests](https://github.com/azdabat/MTDF-Detection-Tests/tree/main/detections/persistence/registry_service_taskcache_persistence):
 
 ```kusto
 // ============================================================================
 // COMPOSITE HUNT (L3): Registry_Persistence_Background_Service_TaskCache
-// Author: Ala Dabat
-// Platform: Microsoft Defender XDR / Sentinel Advanced Hunting
-// Truth Domain: DeviceRegistryEvents (Optimised Schema)
-// Minimum Truth: RegistryValueSet under Services OR Schedule TaskCache
-// MITRE: T1543.003, T1053.005
-// Zero-join enrichment · Safe pre-summarised prevalence join · Convergence scoring
+// Author: Ala Dabat   |   MITRE: T1543.003, T1053.005
+//
+// Lab-tested build. Original FIX-1..FIX-4 logic intact. Portability conventions:
+//  (a) flags use iff(<cond>,1,0), not toint(<cond>)   (emulator rejects arithmetic on toint)
+//  (b) one extend per dependency layer               (emulator can't resolve same-extend refs)
+//  (c) base64_decode_tostring()                      (base64_decode_string does not exist)
+//  (d) writer signer from DeviceFileCertificateInfo (InitiatingProcessSigner is not a Defender column)
+//  (e) lookback = 3650d so the 2020 OTRF capture is in window; production uses 14d.
 // ============================================================================
 
 let lookback = 14d;
 
-let TrustedPublishers  = dynamic(["Microsoft Corporation","Microsoft Windows","Google LLC","Mozilla Corporation"]);
-let TrustedInitiators  = dynamic(["msiexec.exe","trustedinstaller.exe","sppsvc.exe","intunemanagementextension.exe","updateinstaller.exe"]);
-let BackgroundKeys     = dynamic([
-    @"system\currentcontrolset\services",
-    @"software\microsoft\windows nt\currentversion\schedule\taskcache\tree",
-    @"software\microsoft\windows nt\currentversion\schedule\taskcache\tasks"
+let TrustedPublishers  = dynamic(["Microsoft Corporation","Microsoft Windows",
+                                   "Google LLC","Mozilla Corporation"]);
+let TrustedInitiators  = dynamic(["msiexec.exe","trustedinstaller.exe","sppsvc.exe",
+                                   "intunemanagementextension.exe","updateinstaller.exe"]);
+let BackgroundKeys = dynamic([
+  @"system\currentcontrolset\services",
+  @"software\microsoft\windows nt\currentversion\schedule\taskcache\tree",
+  @"software\microsoft\windows nt\currentversion\schedule\taskcache\tasks"
 ]);
-let UserWritableRx     = @"(?i)^[a-z]:\\(users|public|programdata|temp|downloads|appdata)\\";
-let Base64ChunkedRx    = @"(?:[A-Za-z0-9+/]{20,}={0,2})(?:\s+[A-Za-z0-9+/]{20,}={0,2})+";
-let IPv4Rx             = @"\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b";
-let DomainRx           = @"\b([a-z0-9][a-z0-9-]{1,62}\.)+[a-z]{2,}\b";
-let UrlRx              = @"https?://[^\s'""<>]+";
-let DangerTokens       = dynamic([
-    "powershell","pwsh","cmd.exe","mshta","rundll32","regsvr32","wscript","cscript",
-    "certutil","bitsadmin","curl","-enc","-encodedcommand","frombase64string","http:","https:"
+let UserWritableRx  = @"(?i)^[a-z]:\\(users|public|programdata|temp|downloads|appdata)\\";
+let Base64ChunkedRx = @"(?:[A-Za-z0-9+/]{20,}={0,2})(?:\s+[A-Za-z0-9+/]{20,}={0,2})+";
+let IPv4Rx          = @"\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b";
+let DomainRx        = @"\b([a-z0-9][a-z0-9-]{1,62}\.)+[a-z]{2,}\b";
+let UrlRx           = @"https?://[^\s'""<>]+";
+let DangerTokens = dynamic([
+  "powershell","pwsh","cmd.exe","mshta","rundll32","regsvr32","wscript","cscript",
+  "certutil","bitsadmin","curl","-enc","-encodedcommand","frombase64string","http:","https:"
 ]);
-let SafePathAnchors    = dynamic([@"c:\program files",@"c:\program files (x86)",@"c:\windows\system32",@"c:\windows\syswow64"]);
-let SafeVendorKeywords = dynamic(["windows update","microsoft","google","edge","mozilla","firefox","onedrive","teams","intel","nvidia","amd","realtek","adobe","citrix"]);
+let SafePathAnchors    = dynamic([@"c:\program files", @"c:\program files (x86)",
+                                   @"c:\windows\system32", @"c:\windows\syswow64"]);
+let SafeVendorKeywords = dynamic(["windows update","microsoft","google","edge","mozilla",
+                                   "firefox","onedrive","teams","intel","nvidia","amd",
+                                   "realtek","adobe","citrix"]);
 let PayloadSizeThreshold = 500;
 
-// PHASE 2: PRE-SUMMARISED PREVALENCE TABLE
+// [FIX-1] prevalence window ends at ago(lookback)
 let OrgPrevalence =
-    DeviceFileEvents
-    | where Timestamp >= ago(30d)
-    | summarize WriterDeviceCount = dcount(DeviceId) by SHA256;
+  DeviceFileEvents
+  | where Timestamp >= ago(30d) and Timestamp < ago(lookback)
+  | where isnotempty(SHA256)
+  | summarize WriterDeviceCount = dcount(DeviceId) by SHA256;
 
-// PHASE 1: MINIMUM TRUTH
 let Raw =
-    DeviceRegistryEvents
-    | where Timestamp >= ago(lookback)
-    | where ActionType == "RegistryValueSet"
-    | extend RK  = tolower(tostring(RegistryKey)),
-             RVN = tolower(tostring(RegistryValueName)),
-             RVD = tolower(tostring(RegistryValueData))
-    | where RK has_any (BackgroundKeys);
+  DeviceRegistryEvents
+  | where Timestamp >= ago(lookback)
+  | where ActionType == "RegistryValueSet"
+  | extend RK = tolower(tostring(RegistryKey)),
+           RVN = tolower(tostring(RegistryValueName)),
+           RVD = tolower(tostring(RegistryValueData))
+  | where RK has_any (BackgroundKeys);
 
-// PHASE 2: ZERO-JOIN NATIVE ENRICHMENT + SAFE JOIN
+// Writer signer, Defender-native: InitiatingProcessSigner is not a Defender column, so the
+// signer comes from certificate data keyed on the writing process's SHA1.
+let WriterCerts =
+  DeviceFileCertificateInfo
+  | where Timestamp >= ago(30d)
+  | where isnotempty(SHA1)
+  | summarize arg_max(Timestamp, Signer, IsTrusted) by SHA1
+  | project CertSHA1 = SHA1, CertSigner = tostring(Signer), CertTrusted = IsTrusted;
+
 let Enriched =
-    Raw
-    | extend
-        WriterFile    = tostring(InitiatingProcessFileName),
-        WriterCL      = tostring(InitiatingProcessCommandLine),
-        WriterSHA     = tostring(InitiatingProcessSHA256),
-        WriterSigner  = tostring(InitiatingProcessSigner),
-        WriterCompany = tostring(InitiatingProcessVersionInfoCompanyName),
-        WriterUser    = tostring(InitiatingProcessAccountName)
-    | extend
-        WriterFileL            = tolower(coalesce(WriterFile,"")),
-        WriterCLL              = tolower(coalesce(WriterCL,"")),
-        WriterTrustedPublisher = toint(WriterCompany in (TrustedPublishers) or WriterSigner in (TrustedPublishers)),
-        WriterTrustedInitiator = toint(WriterFileL in (TrustedInitiators))
-    | join kind=leftouter OrgPrevalence on $left.WriterSHA == $right.SHA256
-    | extend
-        WriterDeviceCount = coalesce(WriterDeviceCount, 0),
-        WriterIsRare      = toint(WriterDeviceCount <= 2);
+  Raw
+  | extend
+      WriterFile    = tostring(InitiatingProcessFileName),
+      WriterCL      = tostring(InitiatingProcessCommandLine),
+      WriterSHA     = tostring(InitiatingProcessSHA256),
+      WriterSHA1    = tostring(InitiatingProcessSHA1),
+      WriterCompany = tostring(InitiatingProcessVersionInfoCompanyName),
+      WriterUser    = tostring(InitiatingProcessAccountName)
+  | join kind=leftouter WriterCerts on $left.WriterSHA1 == $right.CertSHA1
+  | extend
+      WriterSigner        = tostring(CertSigner),
+      WriterSignerTrusted = iff(CertTrusted == true, 1, 0),
+      WriterFileL   = tolower(coalesce(WriterFile, "")),
+      WriterCLL     = tolower(coalesce(WriterCL, ""))
+  | extend
+      WriterTrustedPublisher = iff(WriterCompany in (TrustedPublishers) or (WriterSigner in (TrustedPublishers) and WriterSignerTrusted == 1), 1, 0),
+      WriterTrustedInitiator = iff(WriterFileL in (TrustedInitiators), 1, 0)
+  | join kind=leftouter OrgPrevalence on $left.WriterSHA == $right.SHA256
+  | extend WriterDeviceCount = coalesce(WriterDeviceCount, 0)
+  | extend WriterIsRare = iff(isnotempty(WriterSHA) and WriterDeviceCount <= 2, 1, 0);  // [FIX-2]
 
-// PHASE 3: CONVERGENCE SCORING & FILTERING
 Enriched
 | extend
-    IsService             = toint(RK has "system\\currentcontrolset\\services"),
-    IsTaskCache           = toint(RK has "schedule\\taskcache"),
-    ServiceImagePathWrite = toint(IsService==1 and (RVN == "imagepath" or RVN has "imagepath")),
-    HasDanger             = toint(RVD has_any (DangerTokens) or WriterCLL has_any (DangerTokens)),
-    HasBase64             = toint(RVD matches regex Base64ChunkedRx or WriterCLL matches regex Base64ChunkedRx),
-    HasNet                = toint(RVD matches regex UrlRx or RVD matches regex IPv4Rx or RVD matches regex DomainRx),
-    PointsWritable        = toint(RVD matches regex UserWritableRx),
-    IsLargeBlob           = toint(strlen(RVD) > PayloadSizeThreshold),
-    IsSafePath            = toint(RVD has_any (SafePathAnchors)),
-    IsSafeVendor          = toint(RVD has_any (SafeVendorKeywords) or RVN has_any (SafeVendorKeywords)),
-    UntrustedWriter       = toint(WriterTrustedPublisher == 0)
-| where (IsService==1 or IsTaskCache==1)
-| where (IsTaskCache==1) or (ServiceImagePathWrite==1) or (HasDanger==1) or (PointsWritable==1) or (IsLargeBlob==1)
-| where not(IsSafePath==1 and IsSafeVendor==1 and HasDanger==0 and HasBase64==0 and HasNet==0 and PointsWritable==0 and IsLargeBlob==0)
-| where not(WriterTrustedInitiator==1 and (HasDanger + HasBase64 + HasNet + PointsWritable + IsLargeBlob) == 0)
+    IsService   = iff(RK has "system\\currentcontrolset\\services", 1, 0),
+    IsTaskCache = iff(RK has "schedule\\taskcache", 1, 0)
 | extend
-    RiskScore = 55
-              + (25 * IsTaskCache)
-              + (20 * ServiceImagePathWrite)
-              + (25 * HasDanger)
-              + (20 * HasBase64)
-              + (10 * HasNet)
-              + (15 * PointsWritable)
-              + (25 * IsLargeBlob)
-              + (10 * UntrustedWriter)
-              + (10 * WriterIsRare),
+    ServiceImagePathWrite = iff(IsService == 1 and (RVN == "imagepath" or RVN has "imagepath"), 1, 0),
+    HasDanger      = iff(RVD has_any (DangerTokens) or WriterCLL has_any (DangerTokens), 1, 0),
+    HasBase64      = iff(RVD matches regex Base64ChunkedRx or WriterCLL matches regex Base64ChunkedRx, 1, 0),
+    HasNet         = iff(RVD matches regex UrlRx or RVD matches regex IPv4Rx or RVD matches regex DomainRx, 1, 0),
+    PointsWritable = iff(RVD matches regex UserWritableRx, 1, 0),
+    IsLargeBlob    = iff(strlen(RVD) > PayloadSizeThreshold, 1, 0),
+    IsSafePath     = iff(RVD has_any (SafePathAnchors), 1, 0),
+    IsSafeVendor   = iff(RVD has_any (SafeVendorKeywords) or RVN has_any (SafeVendorKeywords), 1, 0),
+    UntrustedWriter = iff(WriterTrustedPublisher == 0, 1, 0)
+| where (IsService == 1 or IsTaskCache == 1)
+| where (IsTaskCache == 1) or (ServiceImagePathWrite == 1) or (HasDanger == 1) or (PointsWritable == 1) or (IsLargeBlob == 1)
+| where not(IsSafePath == 1 and IsSafeVendor == 1 and HasDanger == 0 and HasBase64 == 0 and HasNet == 0 and PointsWritable == 0 and IsLargeBlob == 0)
+| where not(WriterTrustedInitiator == 1 and (HasDanger + HasBase64 + HasNet + PointsWritable + IsLargeBlob) == 0)
+| extend
+    BaseScore             = 55,
+    Score_TaskCache       = 25 * IsTaskCache,
+    Score_Service         = 20 * ServiceImagePathWrite,
+    Score_Danger          = 25 * HasDanger,
+    Score_Base64          = 20 * HasBase64,
+    Score_Net             = 10 * HasNet,
+    Score_Writable        = 15 * PointsWritable,
+    Score_Blob            = 25 * IsLargeBlob,
+    Score_UntrustedWriter = 10 * UntrustedWriter,
+    Score_RareWriter      = 10 * WriterIsRare
+| extend
+    RiskScore = BaseScore + Score_TaskCache + Score_Service + Score_Danger
+              + Score_Base64 + Score_Net + Score_Writable + Score_Blob
+              + Score_UntrustedWriter + Score_RareWriter
+| extend
     RiskLevel = case(RiskScore >= 120, "CRITICAL",
                      RiskScore >= 90,  "HIGH",
-                     RiskScore >= 70,  "MEDIUM", "LOW")
+                     RiskScore >= 70,  "MEDIUM",
+                                       "LOW")
 | where RiskLevel in ("MEDIUM","HIGH","CRITICAL")
-| extend DecodedPayload = base64_decode_string(tostring(extract(@"([A-Za-z0-9+/]{40,})", 1, RegistryValueData)))
+| extend _b64candidate = extract(@"([A-Za-z0-9+/]{40,}={0,2})", 1, tostring(RegistryValueData))   // [FIX-3]
+| extend DecodedPayload = iif(isnotempty(_b64candidate), base64_decode_tostring(_b64candidate), "")
+| project-away _b64candidate
+| extend PersistenceClass = case(IsTaskCache == 1,          "TaskCache(SilentTask)",
+                                 ServiceImagePathWrite == 1,"Service(ImagePath)",
+                                                            "Background(Other)")
+| extend HunterDirective = case(                                                                  // [FIX-4]
+    RiskLevel == "CRITICAL" and PersistenceClass startswith "TaskCache",
+        "CRITICAL: Silent Scheduled Task persistence via TaskCache (API/COM). Pull task definition, isolate if unauthorized, scope fleet for same task name/GUID.",
+    RiskLevel == "CRITICAL" and PersistenceClass startswith "Service",
+        "CRITICAL: Service persistence set (ImagePath). Validate service name + binary, check signer, collect binary, scope other hosts for same ImagePath.",
+    RiskLevel == "HIGH",
+        "HIGH: Background persistence registry artifact. Pivot to writer ancestry, recent file drops, hunt fleet for same RegistryValueData / WriterSHA.",
+        "MEDIUM: Background persistence signal. Validate if approved updater/agent; if not, escalate and scope.")
+// [DEPLOY] Timestamp, DeviceId and ReportId in the output: required to deploy as a Defender custom detection.
 | project
-    Timestamp, DeviceName, DecodedPayload,
-    AccountName      = coalesce(WriterUser, tostring(AccountName)),
-    RegistryKey, RegistryValueName, RegistryValueData,
-    PersistenceClass = case(IsTaskCache==1,"TaskCache(SilentTask)",
-                            ServiceImagePathWrite==1,"Service(ImagePath)","Background(Other)"),
-    WriterProcess    = WriterFile, WriterCommandLine = WriterCL,
+    Timestamp, DeviceId, ReportId, DeviceName,
+    AccountName = WriterUser,
+    RegistryKey, RegistryValueName, RegistryValueData, DecodedPayload,
+    PersistenceClass, WriterProcess = WriterFile, WriterCommandLine = WriterCL,
     WriterCompany, WriterSigner, WriterSHA, WriterDeviceCount,
-    RiskScore, RiskLevel
-| extend HunterDirective = case(
-    RiskLevel=="CRITICAL" and PersistenceClass startswith "TaskCache",
-        "CRITICAL: Silent Scheduled Task persistence via TaskCache (API/COM). Pull task definition, isolate if unauthorised.",
-    RiskLevel=="CRITICAL" and PersistenceClass startswith "Service",
-        "CRITICAL: Service persistence set (ImagePath) with strong indicators. Validate service name + binary path.",
-    RiskLevel=="HIGH",
-        "HIGH: Background persistence registry artefact. Pivot to writer ancestry.",
-        "MEDIUM: Background persistence signal. Validate if approved updater/agent; if not, escalate."
-)
+    HasDanger, HasBase64, HasNet, PointsWritable, IsLargeBlob,
+    RiskScore, RiskLevel, HunterDirective
 | order by RiskScore desc, Timestamp desc
 ```
 
@@ -1131,7 +1161,7 @@ A monolithic rule anchored on SMB service creation scores NULL the moment the at
 This framework is not built on theoretical MITRE grouping — it is built on **empirically discovered cousin ecosystems**, validated through ADX-Docker simulation, Empire-style telemetry, and repeated convergence testing.
 
 **Full living discovery journal:**  
-https://github.com/azdabat/Production-READY-Composite-Threat-Hunting-Rules/blob/main/Cousin_Discovery_Log.md
+https://github.com/azdabat/Minimum-Truth-Detection-Framework-ADX-Validated-Composite-Rules/blob/main/Cousin_Discovery_Log.md
 
 ### Ecosystem Table — Composites + Cousins
 
@@ -1211,12 +1241,12 @@ flowchart TD
 | | `Registry_Persistence_Userland_Autoruns` | T1547.001/014/004 | Userland Autoruns Cousin | T1547.* | Policies RunOnce, ActiveSetup deep variants |
 | **Scheduled Tasks** | TaskCache + Registry | T1053.005 | `ScheduledTask_Execution_TwinRule` | T1053.005 | svchost/taskeng exec without schtasks.exe |
 | **Service Execution** | `SMB_Service_Execution` | T1021.002 / T1543.003 | `Service_Exec_ScheduleTask_Cousin` | T1053.005 | svchost scheduler execution surface |
-| **Lateral Movement** | `SMB_Service_Lateral` | T1021.002 | `WMI_RemoteExec_Cousin` | T1021.003 | Remote process via WMI |
+| **Lateral Movement** | `SMB_Service_Lateral` | T1021.002 | `WMI_RemoteExec_Cousin` | T1047 | Remote process via WMI |
 | | | | `WinRM_Exec_Cousin` | T1021.006 | PowerShell/WinRM lateral |
 | **Execution (LOLBins)** | `TrustedParent_LOLBin_InMemoryInjection_Chain` | T1218 / T1055 | `TaskExec_LOLBin_Injection_Cousin` | T1218/T1055 | LOLBin from Scheduled Task surface |
 | **Credential Access** | LSASS composite | T1003.001 | `LSASS_Access_Cousin` | T1003.006 | DCSync / NTLM Harvest twin |
-| **Identity Abuse** | OAuth consent composite | T1621 / T1078.004 | `Identity_ConsentGrant_Cousin` | T1621 | Token replay vs lateral token misuse |
-| **Persistence (Driver)** | BYOVD POC/Research | T1547 / T1543 | `Driver_Persistence_Cousin` | T1543.008 | KMDF/Driver load surface |
+| **Identity Abuse** | OAuth consent composite | T1528 / T1078.004 | `Identity_ConsentGrant_Cousin` | T1550.001 | Token replay vs lateral token misuse |
+| **Persistence (Driver)** | BYOVD POC/Research | T1547 / T1543 | `Driver_Persistence_Cousin` | T1543.003 | KMDF/Driver load surface |
 
 ### Framework Logic Behind Cousin Pairing
 
@@ -1233,7 +1263,7 @@ flowchart TD
 4. What cousin composites must exist to cover those surfaces?
 
 **Full design doctrine:**  
-https://github.com/azdabat/Production-READY-Composite-Threat-Hunting-Rules/blob/main/Ecosystem_Deaign_Architecture.md
+https://github.com/azdabat/Minimum-Truth-Detection-Framework-ADX-Validated-Composite-Rules/blob/main/Ecosystem_Deaign_Architecture.md
 
 ---
 
@@ -1428,21 +1458,19 @@ sequenceDiagram
 > **This prevents monoliths while maintaining full surface coverage.**  
 > **A router rule that is never retired is coverage debt, not architecture.**
 
-**Full Router Rule Framewor:**  
-https://github.com/azdabat/Router-Rule-Franework/blob/main/Router%20Rule%20Framework.md
-
 **Full Deployment Specification:**  
-https://github.com/azdabat/Production-READY-Composite-Threat-Hunting-Rules/blob/main/Operational_Correlation_Deployment.md
+https://github.com/azdabat/Minimum-Truth-Detection-Framework-ADX-Validated-Composite-Rules/blob/main/Operational_Correlation_Deployment.md
 
 ### Repository Architecture
 
 | Repository | Role in Framework |
 |------------|-------------------|
-| `Minimum-Truth-Detection-Framework-ADX-Validated-Composite-Rules` | Tier-1/Tier-2 deployable composites — ADX validated |
-| `Production-READY-Composite-Threat-Hunting-Rules` | Production-hardened rules with receipts |
-| `Attack-Ecosystems-and-POC` | Tier-3 novel threats + emerging tradecraft |
-| `THREAT-MODELLING-SOP-Behavioural-Patch-Resistant-TTPs` | Architectural doctrine + design SOPs |
-| `ATLAS-ATTACK-ECOSYSTEM` | Strategic ecosystem map — cousin relationships, coverage gaps |
+| `Minimum-Truth-Detection-Framework-ADX-Validated-Composite-Rules` | Doctrine + Tier-1/Tier-2 composites — ADX validated |
+| [`MTDF-Detection-Tests`](https://github.com/azdabat/MTDF-Detection-Tests) | Detection-as-code: rules tested automatically against recorded adversary telemetry |
+| [`MTDF-Novel-Threats`](https://github.com/azdabat/MTDF-Novel-Threats) | Novel tradecraft + zero-day detection-as-code |
+| [`Novel-Tradecraft-Research-Emerging-Attack-Ecosystems`](https://github.com/azdabat/Novel-Tradecraft-Research-Emerging-Attack-Ecosystems) | Tier-3 novel threats + emerging tradecraft |
+| [`Attack-Narrative-Pipeline-How-Sensors-Become-Incidents`](https://github.com/azdabat/Attack-Narrative-Pipeline-How-Sensors-Become-Incidents) | Sensors → correlation → scoring operating model |
+| [`hunting-lab-data-ADX-Telemetry`](https://github.com/azdabat/hunting-lab-data-ADX-Telemetry) | Telemetry replay lab for ADX validation |
 
 ---
 
@@ -1462,12 +1490,10 @@ The ATLAS provides the **Macro-View** (Ecosystem Strategy):
 - Which rules form the complete Lateral Movement ecosystem?
 - How do I deploy these composites to cover an entire attack surface without gaps?
 
-**[Enter The ATLAS — The Strategic Map of Attack Ecosystems](https://github.com/azdabat/ATLAS-ATTACK-ECOSSYSTEM)**
-
-> *Refer to the [Simplified Ecosystem Map](https://github.com/azdabat/ATLAS-ATTACK-ECOSSYSTEM/blob/main/Simplified_ATLAS_Attack_Ecosystems.md) for the high-level architecture.*
+**[Enter The ATLAS — The Strategic Map of Attack Ecosystems](https://azdabat.github.io/Minimum-Truth-Detection-Framework-ADX-Validated-Composite-Rules/MITRE-MATRIX.html)**
 
 **Full Ecosystem Design & Architecture:**  
-https://github.com/azdabat/Production-READY-Composite-Threat-Hunting-Rules/blob/main/Ecosystem_Deaign_Architecture.md
+https://github.com/azdabat/Minimum-Truth-Detection-Framework-ADX-Validated-Composite-Rules/blob/main/Ecosystem_Deaign_Architecture.md
 
 ---
 

@@ -71,8 +71,8 @@ threat actor operations including:
 | Component | Role | Technique |
 |-----------|------|-----------|
 | Script Stager | Initial access delivery | T1059 / T1105 |
-| Signed Loader | Trust bypass execution | T1574.002 |
-| DLL Payload | Core implant / injector | T1574.002 |
+| Signed Loader | Trust bypass execution | T1574.001 |
+| DLL Payload | Core implant / injector | T1574.001 |
 | Vulnerable Driver | BYOVD vehicle | T1068 / T1543.003 |
 | Kernel Rootkit | EDR blinding / privilege | T1014 / T1562.001 |
 | ValleyRAT Core | Persistent C2 / RAT | T1071 / T1573 |
@@ -102,7 +102,7 @@ graph TD
 
     B["Stage 1: Script Stager\npowershell.exe / mshta.exe / certutil.exe\nDownloads payload bundle\nT1105 / T1059\nFileless variant possible"] --> C
 
-    C["Stage 2: Signed Loader Execution\nLegitimate signed binary in AppData/Temp\nLoads malicious DLL from same writable path\nT1574.002 DLL Sideloading"] --> D
+    C["Stage 2: Signed Loader Execution\nLegitimate signed binary in AppData/Temp\nLoads malicious DLL from same writable path\nT1574.001 DLL Sideloading"] --> D
 
     D["Stage 3: Driver Staging\nVulnerable .sys driver dropped to writable path\nDriver disguised as .dat / .bin / .tmp\nT1027 Obfuscation"] --> E
 
@@ -447,7 +447,7 @@ let P_Sideload =
     | project Timestamp, Layer="Stage2_Sideload",
               Event = strcat(InitiatingProcessFileName, " loaded ", FileName,
                              " | ModuleSig: ", SignatureStatus),
-              MITRE = "T1574.002";
+              MITRE = "T1574.001";
 
 let P_DriverDrop =
     DeviceFileEvents
@@ -728,7 +728,7 @@ graph TD
     end
 
     subgraph Primary["Primary — SilverFox/ValleyRAT BYOVD"]
-        P1["DLL Sideload → BYOVD Driver → Kernel Service\nT1574.002 + T1543.003 + T1068"]
+        P1["DLL Sideload → BYOVD Driver → Kernel Service\nT1574.001 + T1543.003 + T1068"]
     end
 
     subgraph Cousins["Cousin Surfaces — Same Goal, Different Mechanism"]
@@ -860,7 +860,7 @@ DeviceEvents
 │                        │  Boot/Logon Autostart                │  T1547       │  C3            │
 │  Privilege Escalation  │  Exploitation for Priv Esc           │  T1068       │  C4 Kernel     │
 │                        │  Create/Modify Windows Service       │  T1543.003   │  C3 / C4       │
-│  Defense Evasion       │  DLL Side-Loading                    │  T1574.002   │  C2 Sideload   │
+│  Defense Evasion       │  DLL Side-Loading                    │  T1574.001   │  C2 Sideload   │
 │                        │  Obfuscated Files / Artifacts        │  T1027       │  C3 / C1       │
 │                        │  Impair Defenses: Disable Tools      │  T1562.001   │  AMSI Pack     │
 │                        │  Masquerading                        │  T1036       │  C1 / C3       │

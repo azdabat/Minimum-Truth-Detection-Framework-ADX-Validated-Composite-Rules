@@ -333,7 +333,7 @@ body.edit-mode .rtag:hover{background:#2d1f00!important;color:#e3b341!important}
       <div class="cl">Cousin Surfaces</div>
       <div class="ct"><span class="ctag">Signer mismatch ✅</span><span class="ctag">Writable path load ✅</span><span class="ctag gap">⚠ Phantom DLL</span><span class="ctag gap">⚠ Search order hijack</span></div>
     </div>
-    <div class="mt"><span>T1574.002</span><span>T1574.001</span></div>
+    <div class="mt"><span>T1574.001</span></div>
   </div>
 </div>
 <div class="ec">
@@ -590,7 +590,7 @@ flowchart TD
 flowchart LR
     A("HTA Delivery\\nT1218.005") --> B("bitsadmin\\nZIP Download\\nT1197")
     B --> C("LNK Execution\\nT1547.009")
-    C --> D{"Plane9.exe\\nDLL Sideload\\ninput.dll\\nT1574.002"}
+    C --> D{"Plane9.exe\\nDLL Sideload\\ninput.dll\\nT1574.001"}
     D --> E("XOR + LZNT1\\nIn-memory decode\\nT1027")
     E --> F("PassMark Endpoint\\nSigned utility\\nfrom writable path\\nT1218")
     style D fill:#1F4E79,stroke:#1f6feb,color:#58a6ff
@@ -609,7 +609,7 @@ flowchart LR
 </table>
 <div class="tsec">Framework Coverage Validation ✅</div>
 <div class="tdesc" style="color:#56d364">This chain is well-covered by existing composites: bitsadmin (LOLBINS_Ingress_Pack), DLL sideloading (MDE_DLL_Sideloading_Chain via signer mismatch), LNK execution (ClickFix chain variant). Strong ecosystem validation — the behaviour-first anchor catches Plane9.exe or any other signed binary used as sideload vehicle.</div>
-<div class="mt"><span>T1218.005</span><span>T1197</span><span>T1574.002</span><span>T1547.009</span><span>T1027</span></div>
+<div class="mt"><span>T1218.005</span><span>T1197</span><span>T1574.001</span><span>T1547.009</span><span>T1027</span></div>
 </div></div>
 
 <div class="tcard" style="border-left:4px solid #238636">
@@ -659,7 +659,7 @@ flowchart LR
 <span class="rtag" data-rule="SilverFox_Stager">SilverFox_Stager</span>
 <span class="rtag" data-rule="SilverFox_Injection_Hunt">SilverFox_Injection</span>
 </div>
-<div class="mt"><span>T1014</span><span>T1562.001</span><span>T1027.001</span><span>T1574.002</span></div>
+<div class="mt"><span>T1014</span><span>T1562.001</span><span>T1027.001</span><span>T1574.001</span></div>
 </div></div>
 <div class="ec" style="border-color:#7B2FBE55">
 <div class="eh"><span class="etac tnv">Novel · CVE</span><span class="etit">EtherRAT / React2Shell — CVE-2025-55182 Blockchain C2</span><span class="est sp">🔵 POC</span></div>

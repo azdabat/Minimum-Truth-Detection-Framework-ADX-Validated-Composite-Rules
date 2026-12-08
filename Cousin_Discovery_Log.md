@@ -320,7 +320,7 @@ Telemetry ecosystems keep it scalable.
 
 These are suspected but not yet confirmed through repeated telemetry:
 
-- WinRM remote execution cousin (T1021.004)
+- WinRM remote execution cousin (T1021.006)
 - DCOM remote exec cousin (T1021.003)
 - Silent WMI remote process creation cousin
 - Archive staging → exfil cousin convergence

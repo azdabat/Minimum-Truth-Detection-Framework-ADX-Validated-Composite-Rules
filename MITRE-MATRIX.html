@@ -197,6 +197,7 @@ body.edit-mode .rtag:hover{background:#2d1f00!important;color:#e3b341!important}
 <div class="stat"><div class="snum">3</div><div class="slbl">Repositories</div></div>
 <div class="stat"><div class="snum">6</div><div class="slbl">Novel Research</div></div>
 <div class="stat"><div class="snum">5</div><div class="slbl">Active Threat Intel</div></div>
+<div class="stat"><div class="snum">60+</div><div class="slbl">Baseline Controls</div></div>
 </div>
 
 <div class="doctrine">
@@ -205,6 +206,7 @@ body.edit-mode .rtag:hover{background:#2d1f00!important;color:#e3b341!important}
 
 <div class="tabs">
 <button class="tab on" onclick="showTab('full',this)">Full Matrix</button>
+<button class="tab" onclick="showTab('baseline',this)">✅ SOC Baseline</button>
 <button class="tab" onclick="showTab('cousin',this)">Cousin Map</button>
 <button class="tab" onclick="showTab('threat',this)">🔴 Threat Intel 2026</button>
 <button class="tab" onclick="showTab('novel',this)">◆ Novel Tradecraft</button>
@@ -464,6 +466,160 @@ body.edit-mode .rtag:hover{background:#2d1f00!important;color:#e3b341!important}
     <div class="mt"><span>T1219</span><span>T1133</span><span>T1200</span></div>
   </div>
 </div>
+</div>
+</div>
+
+<div id="baseline" class="panel">
+<h2 style="margin-bottom:.3rem;font-size:1rem;color:#fff">✅ SOC Baseline Coverage — The Foundation Every Org Needs First</h2>
+<p style="color:var(--mut);font-size:.77rem;margin-bottom:.8rem">The starting-point detection set for most Windows / Active Directory / M365 environments, mapped across the full ATT&amp;CK lifecycle in the Minimum-Truth + Cousin-Technique model. Status reflects real coverage in this repo — so this panel doubles as the build roadmap. Every rule tag is click-to-link, so each control goes live the moment its KQL ships.</p>
+<div class="doctrine"><strong>How to read this:</strong> each tactic lists its baseline primaries and their cousin substrates. ✅ validated · 🔄 in iteration · 🔵 POC · 📋 planned · ⚠ priority gap. Build order follows adversary pivot probability — close the ⚠ primaries first, then widen each cousin surface so there is no free pivot lane. The scorecard below is the fast read; the cards under it are the actual build list.</div>
+<div class="legend">
+  <span class="li"><span class="est sv">✅ Validated</span> Production-grade</span>
+  <span class="li"><span class="est si">🔄 Iteration</span> Testing &amp; tuning</span>
+  <span class="li"><span class="est sp">🔵 POC</span> Modelled</span>
+  <span class="li"><span class="est sl">📋 Planned</span> On roadmap</span>
+  <span class="li"><span class="ctag gap">⚠ Gap</span> Priority build</span>
+</div>
+
+<table class="gtab">
+<tr><th>Tactic / Domain</th><th>Baseline Coverage</th><th>Priority Next Build</th><th>MITRE Focus</th></tr>
+<tr><td style="font-weight:700;color:#fff">Initial Access</td><td><span style="color:#e3b341;font-weight:700">🔄 Partial</span></td><td style="color:var(--mut);font-size:.72rem">HTML smuggling · ISO/LNK container chain</td><td style="color:#79c0ff;font-size:.66rem;font-family:monospace">T1566 · T1189</td></tr>
+<tr><td style="font-weight:700;color:#fff">Execution</td><td><span style="color:#e3b341;font-weight:700">🔄 Partial</span></td><td style="color:var(--mut);font-size:.72rem">⚠ BYOI runtime RAT (Deno/Node/Python) · WSH</td><td style="color:#79c0ff;font-size:.66rem;font-family:monospace">T1059 · T1218</td></tr>
+<tr><td style="font-weight:700;color:#fff">Persistence</td><td><span style="color:#56d364;font-weight:700">✅ Strong</span></td><td style="color:var(--mut);font-size:.72rem">Service create/modify · WMI event subscription</td><td style="color:#79c0ff;font-size:.66rem;font-family:monospace">T1053 · T1547</td></tr>
+<tr><td style="font-weight:700;color:#fff">Privilege Escalation</td><td><span style="color:#e3b341;font-weight:700">🔄 Partial</span></td><td style="color:var(--mut);font-size:.72rem">⚠ BYOVD driver load · token manipulation</td><td style="color:#79c0ff;font-size:.66rem;font-family:monospace">T1055 · T1068</td></tr>
+<tr><td style="font-weight:700;color:#fff">Defense Evasion</td><td><span style="color:#56d364;font-weight:700">✅ Strong</span></td><td style="color:var(--mut);font-size:.72rem">Defender tamper · event-log clear · masquerade</td><td style="color:#79c0ff;font-size:.66rem;font-family:monospace">T1562 · T1574</td></tr>
+<tr><td style="font-weight:700;color:#fff">Credential Access</td><td><span style="color:#e3b341;font-weight:700">🔄 Partial</span></td><td style="color:var(--mut);font-size:.72rem">LSASS dump · ⚠ Golden/Silver ticket forgery</td><td style="color:#79c0ff;font-size:.66rem;font-family:monospace">T1003 · T1558</td></tr>
+<tr><td style="font-weight:700;color:#fff">Discovery</td><td><span style="color:#79c0ff;font-weight:700">📋 Early</span></td><td style="color:var(--mut);font-size:.72rem">AD recon (SharpHound) · share discovery (behavioural)</td><td style="color:#79c0ff;font-size:.66rem;font-family:monospace">T1087 · T1018</td></tr>
+<tr><td style="font-weight:700;color:#fff">Lateral Movement</td><td><span style="color:#e3b341;font-weight:700">🔄 Partial</span></td><td style="color:var(--mut);font-size:.72rem">⚠ WinRM (Evil-WinRM) &amp; ⚠ DCOM lateral</td><td style="color:#79c0ff;font-size:.66rem;font-family:monospace">T1021</td></tr>
+<tr><td style="font-weight:700;color:#fff">Collection / Exfiltration</td><td><span style="color:#ff7b72;font-weight:700">⚠ Gap</span></td><td style="color:var(--mut);font-size:.72rem">⚠ Exfil-over-C2/cloud · ⚠ DNS-tunnel exfil</td><td style="color:#79c0ff;font-size:.66rem;font-family:monospace">T1041 · T1048</td></tr>
+<tr><td style="font-weight:700;color:#fff">Command &amp; Control</td><td><span style="color:#e3b341;font-weight:700">🔄 Partial</span></td><td style="color:var(--mut);font-size:.72rem">⚠ DNS C2 (natural HTTPS fallback)</td><td style="color:#79c0ff;font-size:.66rem;font-family:monospace">T1071</td></tr>
+<tr><td style="font-weight:700;color:#fff">Impact</td><td><span style="color:#e3b341;font-weight:700">🔄 Partial</span></td><td style="color:var(--mut);font-size:.72rem">⚠ Backup-software kill · ⚠ network-share encrypt</td><td style="color:#79c0ff;font-size:.66rem;font-family:monospace">T1486 · T1490</td></tr>
+<tr><td style="font-weight:700;color:#fff">Identity &amp; Cloud (M365/Azure)</td><td><span style="color:#56d364;font-weight:700">✅ Strong</span></td><td style="color:var(--mut);font-size:.72rem">⚠ Cloud resource abuse · MFA-method abuse</td><td style="color:#79c0ff;font-size:.66rem;font-family:monospace">T1528 · T1078</td></tr>
+<tr style="background:var(--sf2)"><td style="font-weight:700;color:#fff">12 domains mapped</td><td colspan="3" style="color:var(--mut);font-size:.72rem"><span style="color:#56d364;font-weight:700">3 Strong</span> · <span style="color:#e3b341;font-weight:700">6 Partial</span> · <span style="color:#79c0ff;font-weight:700">1 Early</span> · <span style="color:#ff7b72;font-weight:700">1 Gap</span> — priority ⚠ builds flagged per domain. Build the ⚠ primaries first; they are the lanes a live 2026 adversary pivots to.</td></tr>
+</table>
+
+<div class="egrid">
+
+<div class="ec">
+  <div class="eh"><span class="etac tia">Initial Access</span><span class="etit">Delivery → Execution Handoff</span><span class="est si">🔄 Partial</span></div>
+  <div class="eb">
+    <div class="ed">Baseline anchors on the content-agnostic handoff: mail link/attachment click → first child process, malicious container open, and abuse of exposed/valid access. Detect the pivot, not the lure.</div>
+    <div class="rl"><span class="rtag core" data-rule="Phishing_Link_Attachment_Exec">★ Phishing_Link_Attachment_Exec ✅</span><span class="rtag core" data-rule="ClickFix_Clipboard_Exec">★ ClickFix_Clipboard_Exec 🔄</span><span class="rtag" data-rule="Malicious_Container_ISO_LNK">Malicious_Container_ISO_LNK 📋</span><span class="rtag" data-rule="HTML_Smuggling_Dropper">HTML_Smuggling_Dropper 📋</span><span class="rtag" data-rule="Exposed_Service_Exploit">Exposed_Service_Exploit 📋</span><span class="rtag" data-rule="Anomalous_First_SignIn">Anomalous_First_SignIn 📋</span></div>
+    <div class="cs"><div class="cl">Cousin Surfaces</div><div class="ct"><span class="ctag">SafeLinks ✅</span><span class="ctag">ClickFix 🔄</span><span class="ctag gap">⚠ HTML Smuggling</span><span class="ctag gap">⚠ ISO/LNK/IMG</span><span class="ctag gap">⚠ AiTM Proxy</span><span class="ctag gap">⚠ Quishing</span></div></div>
+    <div class="mt"><span>T1566.001</span><span>T1566.002</span><span>T1204.002</span><span>T1189</span><span>T1133</span><span>T1078</span></div>
+  </div>
+</div>
+
+<div class="ec">
+  <div class="eh"><span class="etac tex">Execution</span><span class="etit">Script &amp; Interpreter Abuse</span><span class="est si">🔄 Partial</span></div>
+  <div class="eb">
+    <div class="ed">Intent-first PowerShell, LOLBin proxy execution and Office child-spawn are the core. The ⚠ gap is bring-your-own-interpreter — attacker ships Deno/Node/Python to sidestep LOLBin blocklisting.</div>
+    <div class="rl"><span class="rtag core" data-rule="Powershell_Intent_First">★ Powershell_Intent_First ✅</span><span class="rtag core" data-rule="LOLBin_Proxy_Exec">★ LOLBin_Proxy_Exec 🔄</span><span class="rtag" data-rule="Office_Child_Spawn">Office_Child_Spawn 🔄</span><span class="rtag" data-rule="WSH_Script_Exec">WSH_Script_Exec 📋</span><span class="rtag" data-rule="BYOI_Runtime_RAT">BYOI_Runtime_RAT ⚠</span><span class="rtag" data-rule="XLL_AddIn_Exec">XLL_AddIn_Exec 📋</span></div>
+    <div class="cs"><div class="cl">Cousin Surfaces</div><div class="ct"><span class="ctag">rundll32/mshta/regsvr32 🔄</span><span class="ctag gap">⚠ WScript/CScript</span><span class="ctag gap">⚠ XLL Add-in</span><span class="ctag gap">⚠ Deno/Node/Python</span></div></div>
+    <div class="mt"><span>T1059.001</span><span>T1059.003</span><span>T1059.005</span><span>T1059.007</span><span>T1218</span><span>T1204.002</span></div>
+  </div>
+</div>
+
+<div class="ec">
+  <div class="eh"><span class="etac tps">Persistence</span><span class="etit">Autostart &amp; Scheduled Execution</span><span class="est sv">✅ Strong</span></div>
+  <div class="eb">
+    <div class="ed">Run keys, LSA and Scheduled Task (incl. TaskCache COM silent write) are validated. Baseline widens into services, WMI subscriptions and account creation to close the autostart ecosystem.</div>
+    <div class="rl"><span class="rtag core" data-rule="Registry_Run_Keys">★ Registry_Run_Keys ✅</span><span class="rtag core" data-rule="Scheduled_Task_TaskCache">★ Scheduled_Task_TaskCache ✅</span><span class="rtag" data-rule="Service_Create_Modify">Service_Create_Modify 📋</span><span class="rtag" data-rule="WMI_Event_Subscription">WMI_Event_Subscription 📋</span><span class="rtag" data-rule="New_Account_LocalAdmin">New_Account_LocalAdmin 📋</span><span class="rtag" data-rule="BITS_Job_Persistence">BITS_Job_Persistence 📋</span></div>
+    <div class="cs"><div class="cl">Cousin Surfaces</div><div class="ct"><span class="ctag">Run Keys ✅</span><span class="ctag">Scheduled Task ✅</span><span class="ctag">AppInit DLL ✅</span><span class="ctag gap">⚠ COM Hijack</span><span class="ctag gap">⚠ WMI Subscription</span><span class="ctag gap">⚠ Time Provider DLL</span></div></div>
+    <div class="mt"><span>T1547.001</span><span>T1053.005</span><span>T1543.003</span><span>T1546.003</span><span>T1136</span><span>T1197</span></div>
+  </div>
+</div>
+
+<div class="ec">
+  <div class="eh"><span class="etac tev">Privilege Escalation</span><span class="est si">🔄 Partial</span></div>
+  <div class="eb">
+    <div class="ed">Process injection is validated and registry-based UAC bypass is in iteration. Priority ⚠ is bring-your-own-vulnerable-driver — the 2026 workhorse for kernel-level evasion and privilege gain.</div>
+    <div class="rl"><span class="rtag core" data-rule="Process_Injection_CRT">★ Process_Injection_CRT ✅</span><span class="rtag" data-rule="UAC_Bypass_Registry">UAC_Bypass_Registry 🔄</span><span class="rtag" data-rule="Token_Manipulation_SeDebug">Token_Manipulation_SeDebug 📋</span><span class="rtag" data-rule="BYOVD_Driver_Load">BYOVD_Driver_Load ⚠</span><span class="rtag" data-rule="Service_Exploit_PrivEsc">Service_Exploit_PrivEsc 📋</span></div>
+    <div class="cs"><div class="cl">Cousin Surfaces</div><div class="ct"><span class="ctag">CreateRemoteThread ✅</span><span class="ctag gap">⚠ APC Injection</span><span class="ctag">UAC fodhelper 🔄</span><span class="ctag gap">⚠ BYOVD</span></div></div>
+    <div class="mt"><span>T1055</span><span>T1548.002</span><span>T1134</span><span>T1068</span><span>T1211</span></div>
+  </div>
+</div>
+
+<div class="ec">
+  <div class="eh"><span class="etac tev">Defense Evasion</span><span class="est sv">✅ Strong</span></div>
+  <div class="eb">
+    <div class="ed">AMSI/ETW patching and the signer-mismatch DLL-sideload anchor are validated. Baseline extends into security-tool tamper, log clearing, masquerade and timestomp.</div>
+    <div class="rl"><span class="rtag core" data-rule="AMSI_ETW_Patch">★ AMSI_ETW_Patch ✅</span><span class="rtag core" data-rule="DLL_Sideload_SignerMismatch">★ DLL_Sideload_SignerMismatch ✅</span><span class="rtag" data-rule="Defender_Tamper">Defender_Tamper 🔄</span><span class="rtag" data-rule="EventLog_Clear">EventLog_Clear 📋</span><span class="rtag" data-rule="Masquerade_Rename_Path">Masquerade_Rename_Path 📋</span><span class="rtag" data-rule="Timestomp">Timestomp 📋</span></div>
+    <div class="cs"><div class="cl">Cousin Surfaces</div><div class="ct"><span class="ctag">AMSI/ETW ✅</span><span class="ctag">DLL Search Order ✅</span><span class="ctag gap">⚠ Process Hollowing</span><span class="ctag gap">⚠ BYOVD</span></div></div>
+    <div class="mt"><span>T1562.001</span><span>T1574.002</span><span>T1070.001</span><span>T1036</span><span>T1070.006</span></div>
+  </div>
+</div>
+
+<div class="ec">
+  <div class="eh"><span class="etac tcr">Credential Access</span><span class="est si">🔄 Partial</span></div>
+  <div class="eb">
+    <div class="ed">Kerberoasting is complete and browser-credential theft is modelled. Priority builds: LSASS access/dump and ⚠ ticket forgery (Golden/Silver/Diamond) — a different substrate from roasting.</div>
+    <div class="rl"><span class="rtag core" data-rule="LSASS_Access_Dump">★ LSASS_Access_Dump 📋</span><span class="rtag core" data-rule="Kerberoasting">★ Kerberoasting ✅</span><span class="rtag" data-rule="ASREP_Roasting">ASREP_Roasting 📋</span><span class="rtag" data-rule="DCSync">DCSync 📋</span><span class="rtag" data-rule="Golden_Silver_Ticket">Golden_Silver_Ticket ⚠</span><span class="rtag" data-rule="Browser_Cred_Theft">Browser_Cred_Theft 🔵</span><span class="rtag" data-rule="DPAPI_Abuse">DPAPI_Abuse 📋</span></div>
+    <div class="cs"><div class="cl">Cousin Surfaces</div><div class="ct"><span class="ctag gap">⚠ LSASS Handle</span><span class="ctag gap">⚠ comsvcs/procdump</span><span class="ctag">Kerberoast ✅</span><span class="ctag gap">⚠ Ticket Forgery</span><span class="ctag gap">⚠ DPAPI</span></div></div>
+    <div class="mt"><span>T1003.001</span><span>T1558.003</span><span>T1558.004</span><span>T1003.006</span><span>T1558.001</span><span>T1555.003</span></div>
+  </div>
+</div>
+
+<div class="ec">
+  <div class="eh"><span class="etac tnv">Discovery</span><span class="est sl">📋 Early</span></div>
+  <div class="eb">
+    <div class="ed">Baseline discovery is behavioural/volumetric — tune to the environment. Highest value: AD recon tooling (SharpHound/BloodHound), LDAP enumeration and share/host sweeps.</div>
+    <div class="rl"><span class="rtag core" data-rule="AD_Recon_SharpHound">★ AD_Recon_SharpHound 📋</span><span class="rtag" data-rule="LDAP_Enumeration">LDAP_Enumeration 📋</span><span class="rtag" data-rule="Network_Share_Discovery">Network_Share_Discovery 📋</span><span class="rtag" data-rule="Host_System_Discovery_Burst">Host_System_Discovery_Burst 📋</span></div>
+    <div class="cs"><div class="cl">Cousin Surfaces</div><div class="ct"><span class="ctag gap">⚠ BloodHound/SharpHound</span><span class="ctag gap">⚠ LDAP recon</span><span class="ctag gap">⚠ net/share enum</span></div></div>
+    <div class="mt"><span>T1087</span><span>T1069</span><span>T1482</span><span>T1018</span><span>T1135</span><span>T1046</span></div>
+  </div>
+</div>
+
+<div class="ec">
+  <div class="eh"><span class="etac tlt">Lateral Movement</span><span class="est si">🔄 Partial</span></div>
+  <div class="eb">
+    <div class="ed">SMB/PsExec is validated and WMI remote exec in iteration. The two open primary lanes are ⚠ WinRM (wsmprovhost child spawn) and ⚠ DCOM — both zero-coverage pivot surfaces today.</div>
+    <div class="rl"><span class="rtag core" data-rule="SMB_PsExec_RemoteExec">★ SMB_PsExec_RemoteExec ✅</span><span class="rtag" data-rule="WMI_Remote_Exec">WMI_Remote_Exec 🔄</span><span class="rtag" data-rule="WinRM_EvilWinRM">WinRM_EvilWinRM ⚠</span><span class="rtag" data-rule="DCOM_Lateral">DCOM_Lateral ⚠</span><span class="rtag" data-rule="RDP_Anomalous_Lateral">RDP_Anomalous_Lateral 📋</span><span class="rtag" data-rule="PtH_PtT">PtH_PtT 📋</span></div>
+    <div class="cs"><div class="cl">Cousin Surfaces</div><div class="ct"><span class="ctag">SMB/PsExec ✅</span><span class="ctag">WMI 🔄</span><span class="ctag gap">⚠ WinRM</span><span class="ctag gap">⚠ DCOM</span><span class="ctag gap">⚠ RDP</span></div></div>
+    <div class="mt"><span>T1021.002</span><span>T1047</span><span>T1021.006</span><span>T1021.003</span><span>T1021.001</span><span>T1550.002</span></div>
+  </div>
+</div>
+
+<div class="ec">
+  <div class="eh"><span class="etac tcl">Collection / Exfiltration</span><span class="est sr">⚠ Gap</span></div>
+  <div class="eb">
+    <div class="ed">The weakest baseline area and a double-extortion essential — exfil before encrypt. Mailbox auto-forward is in iteration; staging, cloud/C2 exfil and ⚠ DNS-tunnel exfil are priority builds.</div>
+    <div class="rl"><span class="rtag core" data-rule="Mailbox_Rule_AutoForward">★ Mailbox_Rule_AutoForward 🔄</span><span class="rtag" data-rule="Mass_Archive_Staging">Mass_Archive_Staging 📋</span><span class="rtag" data-rule="Exfil_Over_C2_Cloud">Exfil_Over_C2_Cloud ⚠</span><span class="rtag" data-rule="DNS_Tunnel_Exfil">DNS_Tunnel_Exfil ⚠</span><span class="rtag" data-rule="Large_Egress_Anomaly">Large_Egress_Anomaly 📋</span></div>
+    <div class="cs"><div class="cl">Cousin Surfaces</div><div class="ct"><span class="ctag">Email Forward 🔄</span><span class="ctag gap">⚠ Archive Staging</span><span class="ctag gap">⚠ Cloud Storage Exfil</span><span class="ctag gap">⚠ DNS Exfil</span></div></div>
+    <div class="mt"><span>T1560</span><span>T1041</span><span>T1567.002</span><span>T1048.003</span><span>T1114.003</span></div>
+  </div>
+</div>
+
+<div class="ec">
+  <div class="eh"><span class="etac tc2">Command &amp; Control</span><span class="est si">🔄 Partial</span></div>
+  <div class="eb">
+    <div class="ed">HTTPS jitter and named-pipe C2 are in iteration, blockchain/web-service dead-drop modelled. Priority ⚠ is DNS C2 — the natural fallback the moment HTTPS beaconing is detected.</div>
+    <div class="rl"><span class="rtag core" data-rule="C2_HTTPS_Jitter_Beacon_v2">★ C2_HTTPS_Jitter 🔄</span><span class="rtag core" data-rule="C2_NamedPipe_IPC">★ C2_NamedPipe 🔄</span><span class="rtag" data-rule="C2_Blockchain_WebService">C2_Blockchain_WebService 🔵</span><span class="rtag" data-rule="C2_DNS_Tunnel">C2_DNS_Tunnel ⚠</span><span class="rtag" data-rule="RMM_Tool_Abuse">RMM_Tool_Abuse 🔄</span></div>
+    <div class="cs"><div class="cl">Cousin Surfaces</div><div class="ct"><span class="ctag">HTTPS ✅</span><span class="ctag">Named Pipe 🔄</span><span class="ctag gap">⚠ DNS</span><span class="ctag gap">⚠ ICMP</span><span class="ctag gap">⚠ Teams/Slack API</span></div></div>
+    <div class="mt"><span>T1071.001</span><span>T1071.004</span><span>T1572</span><span>T1102</span><span>T1219</span></div>
+  </div>
+</div>
+
+<div class="ec">
+  <div class="eh"><span class="etac tmp">Impact</span><span class="est si">🔄 Partial</span></div>
+  <div class="eb">
+    <div class="ed">Encryption velocity (POC→composite) and shadow-copy deletion cover local ransomware. Priority ⚠: backup-software kill (fires before encryption — earlier window) and remote network-share encryption.</div>
+    <div class="rl"><span class="rtag core" data-rule="Ransomware_Encrypt_Velocity">★ Ransomware_Encrypt_Velocity 🔄</span><span class="rtag" data-rule="ShadowCopy_Deletion">ShadowCopy_Deletion 🔄</span><span class="rtag" data-rule="Backup_Software_Kill">Backup_Software_Kill ⚠</span><span class="rtag" data-rule="Mass_Service_Stop">Mass_Service_Stop 📋</span><span class="rtag" data-rule="NetworkShare_Remote_Encrypt">NetworkShare_Remote_Encrypt ⚠</span></div>
+    <div class="cs"><div class="cl">Cousin Surfaces</div><div class="ct"><span class="ctag">Local Encrypt 🔄</span><span class="ctag">VSS Deletion 🔄</span><span class="ctag gap">⚠ Backup Kill</span><span class="ctag gap">⚠ SMB Remote Encrypt</span></div></div>
+    <div class="mt"><span>T1486</span><span>T1490</span><span>T1489</span><span>T1491</span></div>
+  </div>
+</div>
+
+<div class="ec">
+  <div class="eh"><span class="etac tai">Identity &amp; Cloud</span><span class="etit">M365 · Azure · AWS</span><span class="est sv">✅ Strong</span></div>
+  <div class="eb">
+    <div class="ed">A real strength: OAuth illicit consent, token theft/replay and service-principal backdoor are validated. Extend into MFA-method abuse, impossible-travel and ⚠ cloud resource abuse (cryptomining/compute).</div>
+    <div class="rl"><span class="rtag core" data-rule="OAuth_Illicit_Consent">★ OAuth_Illicit_Consent ✅</span><span class="rtag core" data-rule="Token_Theft_Replay">★ Token_Theft_Replay ✅</span><span class="rtag" data-rule="ServicePrincipal_Backdoor">ServicePrincipal_Backdoor ✅</span><span class="rtag" data-rule="MFA_Fatigue_MethodAbuse">MFA_Fatigue_MethodAbuse 📋</span><span class="rtag" data-rule="Impossible_Travel_SignIn">Impossible_Travel_SignIn 📋</span><span class="rtag" data-rule="Cloud_Resource_Abuse">Cloud_Resource_Abuse ⚠</span></div>
+    <div class="cs"><div class="cl">Cousin Surfaces</div><div class="ct"><span class="ctag">OAuth Consent ✅</span><span class="ctag">Token Replay ✅</span><span class="ctag">SP Backdoor ✅</span><span class="ctag gap">⚠ MFA Method Abuse</span><span class="ctag gap">⚠ Cryptomining/Compute</span></div></div>
+    <div class="mt"><span>T1528</span><span>T1550.001</span><span>T1098.001</span><span>T1621</span><span>T1078.004</span><span>T1496</span></div>
+  </div>
+</div>
+
 </div>
 </div>
 

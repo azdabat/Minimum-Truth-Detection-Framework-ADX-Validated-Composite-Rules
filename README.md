@@ -1,5 +1,30 @@
 # Minimum Truth Detection Framework
-# ATTRIBUTION-NONCOMMERCIAL-SHAREALIKE 4.0 INTERNATIONAL (CC BY-NC-SA 4.0)
+
+<div align="center">
+
+### Behavioural detection-as-code for Microsoft Defender XDR &amp; Sentinel
+
+**ADX-validated composite KQL · Cousin-Technique doctrine · full MITRE ATT&CK + ATLAS coverage**
+
+## ▶ &nbsp; [Open the Live Detection Coverage Matrix](https://azdabat.github.io/Minimum-Truth-Detection-Framework-ADX-Validated-Composite-Rules/MITRE-MATRIX.html) &nbsp; ◀
+
+*Interactive board — 14 attack-vector domains · 90+ behavioural-composite baseline primaries · every primary mapped to its full cousin substrate family*
+
+![Microsoft](https://img.shields.io/badge/Microsoft-Defender_XDR_%7C_Sentinel-0078D4)
+![KQL](https://img.shields.io/badge/KQL-ADX_Validated-238636)
+![MITRE](https://img.shields.io/badge/MITRE-ATT%26CK_%2B_ATLAS-da3633)
+![Doctrine](https://img.shields.io/badge/Doctrine-Cousin_Technique-7B2FBE)
+![License](https://img.shields.io/badge/License-CC_BY--NC--SA_4.0-8b949e)
+
+</div>
+
+---
+
+> **For hiring managers & technical reviewers — start with the matrix above.** It shows, at a glance, a SOC-ready **baseline across all 14 ATT&CK attack-vector domains**: every primary detection paired with its full cousin substrate family, so there is no free pivot lane for an adversary. Each control carries an honest, colour-coded status — **validated → in-iteration → planned → gap** — so you see exactly what deploys today and what is on the roadmap. This is what behaviour-first detection *from day one* looks like: not a pile of rules, but a mapped, ADX-validated, prioritised coverage model. The **✅ SOC Baseline** tab is the fastest way in.
+
+---
+
+## License — Attribution-NonCommercial-ShareAlike 4.0 International (CC BY-NC-SA 4.0)
 
 Copyright (c) 2026 Ala Dabat. All Rights Reserved.
 

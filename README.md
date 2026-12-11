@@ -24,6 +24,47 @@
 
 ---
 
+## 🛡️ Detection Coverage & Roadmap
+
+A day-one SOC baseline across **14 ATT&CK attack-vector domains**, graded against **112 built composites + 140 POC hunts**. Status is honest — most primaries are threat-modelled and fire; 🔄 means fine-tuning is in progress, ✅ means ADX-validated. Explore it interactively on the **[Live Coverage Matrix](https://azdabat.github.io/Minimum-Truth-Detection-Framework-ADX-Validated-Composite-Rules/MITRE-MATRIX.html)** (the **✅ SOC Baseline** tab).
+
+| Attack-Vector Domain | Coverage | Remaining / Next |
+|---|---|---|
+| Execution | ✅ **Strong** | BYOI runtime RAT (only real gap) |
+| Persistence | ✅ **Strong** | COM hijack · IFEO · BITS |
+| Defense Evasion | ✅ **Strong** | Log-clear · masquerade · timestomp |
+| Credential Access | ✅ **Strong** | Ticket forgery · DCSync · DPAPI |
+| Command & Control | ✅ **Strong** | DNS C2 (only gap) |
+| Impact | ✅ **Strong** | Cryptomining · disk-wipe |
+| Identity & Cloud (M365/Azure/AWS) | ✅ **Strong** | Golden SAML · MFA/CA abuse |
+| Initial Access | 🔄 Partial | Container/ISO-LNK · public-facing exploit |
+| Privilege Escalation | 🔄 Partial | UAC bypass · Potato tokens · ADCS |
+| Discovery | 🔄 Partial | LDAP enum · trust · cloud enum |
+| Lateral Movement | 🔄 Partial | WinRM · DCOM |
+| Email & Phishing Behaviour | 🔄 Partial | Forwarding rules · thread hijack |
+| Collection | 📋 Early | Archive staging · screen/clipboard capture |
+| Exfiltration | ⚠ Gap | Exfil over C2/cloud/DNS · egress anomaly |
+
+**7 of 14 domains Strong · 5 Partial · 1 Early · 1 Gap.**
+
+### 🎯 Priority Build Queue — sequenced by adversary pivot probability
+
+The exact lanes an attacker pivots to when the covered surfaces are detected:
+
+| Priority | Build Next | Why it's next | MITRE |
+|---|---|---|---|
+| **P0** | DNS C2 + DNS-tunnel exfil | Every other C2 substrate is covered — DNS is the fallback | `T1071.004` `T1048.003` |
+| **P0** | WinRM + DCOM lateral | SMB/WMI owned; these are the two remaining lateral lanes | `T1021.006` `T1021.003` |
+| **P0** | Exfiltration chain | Detect the *steal* before the encrypt (double-extortion) | `T1560` `T1041` `T1567` |
+| **P1** | Ticket forgery (Golden/Silver) | Kerberoasting built; forgery finishes the Kerberos story | `T1558.001` `T1558.002` |
+| **P1** | UAC bypass + token/Potato esc. | Injection/BYOVD built; closes the priv-esc primary set | `T1548.002` `T1134` |
+| **P1** | Collection — staging & capture | Thin area: archive staging, clipboard, screen capture | `T1560` `T1113` |
+| **P2** | COM hijack / IFEO persistence | Main autostart points not yet covered | `T1546.015` `T1574` |
+| **P2** | Cloud: Golden SAML · MFA/CA abuse | Extend the strong OAuth/token base into federation | `T1484.002` `T1621` |
+| **P2** | Defense-evasion tail | Log-clear, masquerade, timestomp | `T1070` `T1036` |
+
+---
+
 ## License — Attribution-NonCommercial-ShareAlike 4.0 International (CC BY-NC-SA 4.0)
 
 Copyright (c) 2026 Ala Dabat. All Rights Reserved.

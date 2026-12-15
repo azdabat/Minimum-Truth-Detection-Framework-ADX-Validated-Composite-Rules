@@ -4,7 +4,7 @@
 
 ### Behavioural detection-as-code for Microsoft Defender XDR &amp; Sentinel
 
-**ADX-validated composite KQL · Cousin-Technique doctrine · full MITRE ATT&CK + ATLAS coverage**
+**ADX-validated composite KQL · Cousin-Technique doctrine **
 
 ## ▶ &nbsp; [Open the Live Detection Coverage Matrix](https://azdabat.github.io/Minimum-Truth-Detection-Framework-ADX-Validated-Composite-Rules/MITRE-MATRIX.html) &nbsp; ◀
 
@@ -115,7 +115,7 @@ testable, and honest about their limits. Full text: [docs/doctrine.md](docs/doct
 - [Cousin Rules & Attack Ecosystem Coverage](#cousin-rules--attack-ecosystem-coverage)
 - [Router Rules](#router-rules--rules-that-sit-outside-ecosystems)
 - [Production Deployment](#production-deployment)
-- [The ATLAS](#the-attack-ecosystem-atlas)
+
 
 ---
 
@@ -1523,31 +1523,6 @@ https://github.com/azdabat/Minimum-Truth-Detection-Framework-ADX-Validated-Compo
 | [`Novel-Tradecraft-Research-Emerging-Attack-Ecosystems`](https://github.com/azdabat/Novel-Tradecraft-Research-Emerging-Attack-Ecosystems) | Tier-3 novel threats + emerging tradecraft |
 | [`Attack-Narrative-Pipeline-How-Sensors-Become-Incidents`](https://github.com/azdabat/Attack-Narrative-Pipeline-How-Sensors-Become-Incidents) | Sensors → correlation → scoring operating model |
 | [`hunting-lab-data-ADX-Telemetry`](https://github.com/azdabat/hunting-lab-data-ADX-Telemetry) | Telemetry replay lab for ADX validation |
-
----
-
-## The Attack Ecosystem ATLAS
-
-While this repository provides the **tactical sensors**, understanding how these sensors fit together requires a strategic map.
-
-### Why You Need The ATLAS
-
-The Framework provides the **Micro-View** (Rule Logic):
-- How do I detect Scheduled Task abuse?
-- What is the Minimum Truth for a Run Key?
-- Why does `scrcons.exe` loading `vbscript.dll` matter?
-
-The ATLAS provides the **Macro-View** (Ecosystem Strategy):
-- How does the Scheduled Task rule relate to its Cousin in Registry Persistence?
-- Which rules form the complete Lateral Movement ecosystem?
-- How do I deploy these composites to cover an entire attack surface without gaps?
-
-**[Enter The ATLAS — The Strategic Map of Attack Ecosystems](https://azdabat.github.io/Minimum-Truth-Detection-Framework-ADX-Validated-Composite-Rules/MITRE-MATRIX.html)**
-
-**Full Ecosystem Design & Architecture:**  
-https://github.com/azdabat/Minimum-Truth-Detection-Framework-ADX-Validated-Composite-Rules/blob/main/Ecosystem_Deaign_Architecture.md
-
----
 
 ```
 ╔══════════════════════════════════════════════════════════════════════════════╗

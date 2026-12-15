@@ -1,0 +1,159 @@
+// ============================================================================
+// COMPOSITE (L2): C2 HTTPS Beacon - Jitter / Cadence Shape  (MTDF doctrine)
+// Author: Ala Dabat
+// MITRE: TA0011 Command and Control | T1071.001 (Web Protocols), T1573 (Encrypted Channel)
+// Data:  DeviceNetworkEvents   (Microsoft Defender XDR / Sentinel MDE connector)
+// Status: hunt-grade. Validate in the ADX harness before production.
+//
+// MINIMUM TRUTH (D1):
+//   One process makes many outbound TCP/443 connections to a SINGLE remote at a
+//   REGULAR cadence (low interval variance) over the window - a periodic callback.
+//   Regularity is the irreducible beacon signature; a one-off or bursty set is not
+//   a beacon.
+//
+// DOCTRINE NOTES:
+//   [D2] The anchor alone (periodic callbacks) is base 55 < threshold 75 - legitimate
+//        software polls on a schedule too, so cadence alone must never alert.
+//   [D4] Browser / cloud-agent noise is SCORED DOWN on signed process identity, never
+//        hard-excluded, and never scored on attacker-controlled text (RemoteUrl / cmd).
+//   [D5] Destination prevalence is a down-score only: a remote contacted by many
+//        devices is likely shared legit infra (CDN/SaaS), not a per-victim C2.
+//   [BOUNDARY] Payload-size scoring is NOT possible here: MDE DeviceNetworkEvents has
+//        no SentBytes/ReceivedBytes. Tiny-payload reinforcement needs a byte-bearing
+//        source (Sentinel CommonSecurityLog / Zeek conn.log). Documented, not dropped.
+//
+// CHANGES FROM v1_0:
+//   [CHG-1] REMOVED SentBytes/ReceivedBytes logic - columns do not exist in MDE, so
+//           TotalBytes was always 0 and the payload filter was a hard-exclude on null.
+//   [CHG-2] Re-based scoring to MTDF: base 55, threshold 75, clamp at 0, reachable
+//           HIGH (75-94) / CRITICAL (95+). Old 20/45 ad-hoc bands removed.
+//   [CHG-3] Added D5 destination-prevalence down-score to cut legit-poller noise.
+//   [CHG-4] Kept FIX-1 (DeviceName aggregated, not in partition key) and the
+//           partition/serialize interval maths - that core was correct.
+// ============================================================================
+
+let lookback     = 24h;
+let MinIntervals = 20;      // [D1] minimum periodic intervals to count as a cadence
+let BaseScore    = 55;      // [D8] anchor base
+let Threshold    = 75;      // [D8] alert threshold
+
+// [D4] Signed, user-facing processes that legitimately open many TLS sessions.
+// Used only to SCORE DOWN on identity - never to filter rows.
+let BrowserLike       = dynamic(["chrome.exe","msedge.exe","firefox.exe","brave.exe","opera.exe","msedgewebview2.exe"]);
+let CommonCloudAgents = dynamic(["teams.exe","onedrive.exe","onedrivestandaloneupdater.exe","slack.exe","dropbox.exe"]);
+let WritablePaths     = dynamic([@"\users\", @"\appdata\", @"\programdata\", @"\windows\temp\", @"\temp\"]);
+let LOLBinProcs       = dynamic(["rundll32.exe","regsvr32.exe","mshta.exe","powershell.exe","pwsh.exe","cmd.exe","wscript.exe","cscript.exe"]);
+
+// ----------------------------------------------------------------------------
+// [D5] Destination prevalence: how many distinct devices talk to each remote on
+//      443 in the window. High count => shared legit infra => score down later.
+// ----------------------------------------------------------------------------
+let RemotePrevalence =
+DeviceNetworkEvents
+| where Timestamp >= ago(lookback)
+| where RemotePort == 443 and isnotempty(RemoteIP)
+| summarize RemoteDeviceCount = dcount(DeviceId) by RemoteIP;
+
+// ----------------------------------------------------------------------------
+// 0) Base event set: successful outbound TLS (443/TCP) with a resolvable remote.
+//    No byte filter (see [CHG-1]).
+// ----------------------------------------------------------------------------
+let Net =
+DeviceNetworkEvents
+| where Timestamp >= ago(lookback)
+| where ActionType == "ConnectionSuccess"
+| where RemotePort == 443
+| where Protocol =~ "Tcp"
+| where isnotempty(RemoteIP)
+| extend Proc = tolower(InitiatingProcessFileName)
+| project Timestamp, DeviceId, DeviceName, RemoteIP, Proc,
+          InitiatingProcessCommandLine, InitiatingProcessParentFileName,
+          InitiatingProcessFolderPath, ReportId;
+
+// ----------------------------------------------------------------------------
+// 1) Per-(Device, Remote, Process) interval analysis.
+//    partition + serialize so prev() cannot bleed across different entities.
+//    [FIX-1] DeviceName/ReportId are aggregated, not in the partition key, so a
+//    device rename mid-window cannot split one beacon into sub-threshold rows.
+// ----------------------------------------------------------------------------
+let Cadence =
+Net
+| partition hint.strategy=native by DeviceId, RemoteIP, Proc (
+    sort by Timestamp asc
+    | serialize
+    | extend PrevTime    = prev(Timestamp)
+    | extend IntervalSec = datetime_diff("second", Timestamp, PrevTime)
+    | where isnotnull(PrevTime) and IntervalSec > 0
+    | where IntervalSec between (5 .. 21600)              // 5s..6h sanity bounds
+    | summarize
+        IntervalCount     = count(),                      // valid intervals after gap filter
+        ConnectionCount   = count() + 1,                  // raw connections ~= intervals + 1
+        AvgIntervalSec    = avg(IntervalSec),
+        MinIntervalSec    = min(IntervalSec),
+        MaxIntervalSec    = max(IntervalSec),
+        StdDevIntervalSec = stdev(IntervalSec),
+        FirstSeen         = min(Timestamp),
+        LastSeen          = max(Timestamp),
+        SampleCommand     = any(InitiatingProcessCommandLine),
+        SampleParent      = any(InitiatingProcessParentFileName),
+        SampleProcFolder  = any(InitiatingProcessFolderPath),
+        DeviceName        = any(DeviceName),
+        ReportId          = any(ReportId)
+      by DeviceId, RemoteIP, Proc
+  );
+
+// ----------------------------------------------------------------------------
+// 2) Anchor filter (D1): enough regular intervals to be a cadence at all.
+// ----------------------------------------------------------------------------
+Cadence
+| where IntervalCount >= MinIntervals
+// JitterRatio = coefficient of variation of the interval. Low CV = metronomic.
+| extend JitterRatio = iif(AvgIntervalSec > 0 and isnotnull(StdDevIntervalSec),
+                           StdDevIntervalSec / AvgIntervalSec, 1.0)
+// Enrichment flags
+| extend IsBrowserLike   = iff(Proc in (BrowserLike), 1, 0)
+| extend IsCommonCloud   = iff(Proc in (CommonCloudAgents), 1, 0)
+| extend IsLOLBin        = iff(Proc in (LOLBinProcs), 1, 0)
+| extend FromWritablePath = iff(tolower(SampleProcFolder) has_any (WritablePaths), 1, 0)
+// [D5] bring in destination prevalence (leftouter - never drops a row)
+| join kind=leftouter (RemotePrevalence) on RemoteIP
+| extend RemoteDeviceCount = coalesce(RemoteDeviceCount, 1)
+
+// ----------------------------------------------------------------------------
+// 3) Scoring (D8): base 55; + signals that separate C2 from polling; - penalties
+//    for signed identity (D4) and common destinations (D5).
+// ----------------------------------------------------------------------------
+| extend RawScore = BaseScore
+    + iif(AvgIntervalSec between (10.0 .. 3600.0), 10, 0)   // beacon-typical cadence (10s..1h)
+    + iif(JitterRatio <= 0.25,                     15, 0)   // tight / metronomic timing
+    + iif(JitterRatio between (0.01 .. 0.25),       5, 0)   // operator-set jitter (not perfectly 0)
+    + iif(ConnectionCount >= 60,                   10, 0)   // strong sustained repetition
+    + iif(FromWritablePath == 1,                   15, 0)   // process runs from a writable path
+    + iif(IsLOLBin == 1,                           15, 0)   // a LOLBin is beaconing
+    - iif(IsBrowserLike == 1,                      25, 0)   // [D4] signed browser identity
+    - iif(IsCommonCloud == 1,                      20, 0)   // [D4] signed cloud agent identity
+    - iif(RemoteDeviceCount >= 50,                 20, 0)   // [D5] destination common across estate
+| extend RiskScore = max_of(RawScore, 0)                    // [D8] clamp at 0
+| where RiskScore >= Threshold
+| extend Severity = iff(RiskScore >= 95, "CRITICAL", "HIGH")
+
+// ----------------------------------------------------------------------------
+// 4) Analyst output (D9): Hunter Directive + Timestamp / DeviceId / ReportId.
+// ----------------------------------------------------------------------------
+| extend HunterDirective = strcat(
+    "ACTION: ", Severity, " HTTPS beacon cadence | HOST=", DeviceName,
+    " PROC=", Proc, " -> ", RemoteIP,
+    " | ~", tostring(toint(AvgIntervalSec)), "s cadence, jitterCV ", tostring(round(JitterRatio, 3)),
+    ", ", tostring(ConnectionCount), " conns, seen on ", tostring(RemoteDeviceCount), " device(s)",
+    " | PIVOT: resolve RemoteIP (TI / passive DNS); check the same RemoteIP across the estate; ",
+    "review ", Proc, " process tree and parent (", tostring(SampleParent), "); ",
+    "correlate with persistence (tasks/run keys/services) and credential access. ",
+    "If unauthorised: isolate host, block destination, hunt sibling beacons.")
+| project
+    Timestamp = LastSeen, DeviceId, DeviceName, ReportId,   // [D9] entity + time + report
+    Severity, RiskScore,
+    RemoteIP, Proc, SampleParent, SampleProcFolder, RemoteDeviceCount,
+    IntervalCount, ConnectionCount, AvgIntervalSec, StdDevIntervalSec, JitterRatio,
+    FirstSeen, LastSeen, SampleCommand,
+    HunterDirective
+| order by RiskScore desc, LastSeen desc

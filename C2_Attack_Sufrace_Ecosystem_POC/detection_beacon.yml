@@ -1,0 +1,39 @@
+# Detection metadata - source of truth for the generated README in this folder.
+# Rename to detection.yml in: detections/command_and_control/c2_https_beacon_jitter/
+title: C2 HTTPS Beacon - Jitter / Cadence Shape (Composite L2)
+author: Ala Dabat
+techniques:
+- T1071.001
+- T1573
+minimum_truth: One process makes many outbound TCP/443 connections to a single remote at a regular
+  cadence (low interval variance) over the window - a periodic callback. Regularity is the irreducible
+  beacon signature; a one-off or bursty connection set is not a beacon.
+reinforcement: Beacon-band cadence 10s-1h (+10); tight jitter, CV <= 0.25 (+15); operator-set non-zero
+  jitter 0.01-0.25 (+5); sustained repetition, >= 60 connections (+10); process runs from a writable path
+  (+15); a LOLBin is the beaconing process (+15). Scores down on signed identity - browser (-25), common
+  cloud agent (-20) - and on destination prevalence - a remote seen on >= 50 devices (-20). Base 55,
+  threshold 75.
+data_sources:
+- DeviceNetworkEvents
+platforms:
+- Microsoft Defender XDR Advanced Hunting
+- Microsoft Sentinel (MDE connector)
+production_lookback: 24h
+source_rule: C2_HTTPS_Beacon_Jitter_Cadence_MTDF
+doctrine_exceptions:
+- doctrine: boundary
+  where: payload-size reinforcement (omitted)
+  deviation: The "tiny payload" signal that distinguishes a beacon check-in from a bulk transfer is not
+    scored. MDE DeviceNetworkEvents has no SentBytes/ReceivedBytes columns, so there is nothing to score.
+  why: Those columns exist only in a byte-bearing source (Sentinel CommonSecurityLog / firewall, or Zeek
+    conn.log), not in the Defender endpoint network table this rule runs on.
+  compensates: The cadence and jitter anchor stand on their own. If a byte source is joined, add a
+    tiny-payload reinforcement there; until then it is documented as a boundary, not silently assumed.
+- doctrine: boundary
+  where: whole rule - false-positive profile
+  deviation: This is a hunt-grade rule, not a fire-and-forget alert. Any signed application that polls on
+    a fixed schedule (update checks, telemetry agents) is beacon-shaped and can score at or above threshold.
+  why: Cadence regularity is a necessary but not sufficient signal; benign periodic traffic is common.
+  compensates: The D5 destination-prevalence down-score removes estate-wide shared infrastructure (CDN,
+    SaaS, update servers). Remaining hits need analyst triage and a tenant allowlist of known-good pollers.
+    Treat output as a prioritised hunt queue, not an auto-alert.

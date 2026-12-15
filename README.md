@@ -20,7 +20,7 @@
 
 ---
 
-> **For hiring managers & technical reviewers — start with the matrix above.** It shows, at a glance, a SOC-ready **baseline across all 14 ATT&CK attack-vector domains**: every primary detection paired with its full cousin substrate family, so there is no free pivot lane for an adversary. Each control carries an honest, colour-coded status — **validated → in-iteration → planned → gap** — so you see exactly what deploys today and what is on the roadmap. This is what behaviour-first detection *from day one* looks like: not a pile of rules, but a mapped, ADX-validated, prioritised coverage model. The **✅ SOC Baseline** tab is the fastest way in.
+> ** The matrix above.** It shows, at a glance, a SOC-ready **baseline across all 14 ATT&CK attack-vector domains**: every primary detection paired with its full cousin substrate family, so there is no free pivot lane for an adversary. Each control carries an honest, colour-coded status — **validated → in-iteration → planned → gap** — so you see exactly what deploys today and what is on the roadmap. This is what behaviour-first detection *from day one* looks like: not a pile of rules, but a mapped, ADX-validated, prioritised coverage model. The **✅ SOC Baseline** tab is the fastest way in.
 
 ---
 

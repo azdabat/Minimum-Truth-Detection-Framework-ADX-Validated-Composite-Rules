@@ -1,0 +1,223 @@
+// ============================================================================
+// COMPOSITE (L3): Evasive Execution Chain - Tree + Injection + Sideload + Beacon
+// Author: Ala Dabat   (MTDF doctrine revision of L3_EXECUTION_RISK_ENGINE_V1)
+// MITRE: TA0002 Execution | TA0005 Defense Evasion | TA0011 C2
+//        T1055 (Process Injection), T1218 (LOLBins), T1574.002 (DLL Sideload),
+//        T1105 (Ingress Tool Transfer), T1071 (C2)
+// Data:  DeviceProcessEvents, DeviceEvents, DeviceImageLoadEvents, DeviceNetworkEvents
+// Status: hunt-grade. Validate in the ADX harness (semantic_check verifies the
+//         DeviceEvents ActionType names against the strict schema) before production.
+//
+// MINIMUM TRUTH (D1):
+//   A trusted / user-facing parent spawns a LOLBin (abnormal inheritance) - the start
+//   of an evasive execution chain. That alone is the anchor; it is common enough
+//   legitimately (explorer -> powershell) that it must sit below threshold [D2].
+//
+// WHAT THIS REVISION FIXES (vs the pasted V1):
+//   [FIX-1] Injection telemetry was queried from DeviceProcessEvents, where it does
+//           not exist. Injection ActionTypes live in DeviceEvents, and the names were
+//           wrong. Moved to DeviceEvents with correct names
+//           (CreateRemoteThreadApiCall, ProcessTampering, ReadProcessMemoryApiCall,
+//           QueueUserApcRemoteApiCall). The capability probe now actually turns on.
+//   [FIX-2] Phase 3 was tagged "Ghost DLL / reflective load (T1620)". True reflective
+//           / manually-mapped loads bypass LoadLibrary and produce NO ImageLoad event,
+//           so this phase cannot see them. It detects DLL SIDELOADING (T1574.002) -
+//           an unsigned/odd module from a writable path. Relabelled honestly.
+//   [FIX-3] Ad-hoc scoring (Score_Tree=5, threshold 9) re-based to MTDF doctrine:
+//           base 55, threshold 75, clamp at 0, reachable HIGH / CRITICAL.
+//   [KEPT]  The capability-aware "graceful degradation" idea - good - but with probes
+//           pointed at the correct tables. A missing capability is a visibility gap,
+//           not innocence, and is surfaced in CapabilityNote.
+//
+// DOCTRINE NOTES:
+//   [D3] Injection / sideload / beacon are leftouter reinforcement - never mandatory
+//        joins. A chain with no reinforcement simply stays at the base and does not alert.
+//   [D4] No row is excluded on attacker-controlled text. The chrome-update carve-out is
+//        the one documented exception (see doctrine_exceptions in detection.yml).
+//   [BOUNDARY] In-memory AMSI patching, hardware-breakpoint bypass and manual-mapped
+//        reflective loading leave NO queryable artifact here - they are the behavioural
+//        engine's job. This rule catches the chain's *observable* effects, not those.
+// ============================================================================
+
+let lookback     = 7d;
+let ChainWindow  = 2m;      // "immediate" post-spawn behaviour (injection / sideload)
+let BeaconWindow = 5m;      // first outbound comms can lag slightly
+let BaseScore    = 55;      // [D8] anchor base
+let Threshold    = 75;      // [D8] alert threshold
+let SuspiciousPorts = dynamic([4444, 1337, 8443, 8081, 9001, 50050]);
+
+let ExecutionLOLBins = dynamic([
+  "powershell.exe","pwsh.exe","rundll32.exe","regsvr32.exe",
+  "mshta.exe","wscript.exe","cscript.exe","cmd.exe","msiexec.exe","schtasks.exe"
+]);
+let TrustedParents = dynamic([
+  "explorer.exe","chrome.exe","msedge.exe","firefox.exe",
+  "winword.exe","excel.exe","outlook.exe","teams.exe","onedrive.exe","slack.exe","acrord32.exe"
+]);
+let WritableUserPaths = dynamic([
+  @"\users\", @"\appdata\", @"\programdata\", @"\windows\temp\", @"\temp\", @"\windows\tasks\"
+]);
+
+// ----------------------------------------------------------------------------
+// CAPABILITY PROBES (tenant-aware). [FIX-1] each now queries the CORRECT table,
+// so a 'false' means the telemetry is genuinely absent, not mis-addressed.
+// ----------------------------------------------------------------------------
+let HasInjectionTelemetry = toscalar(
+  DeviceEvents
+  | where Timestamp >= ago(lookback)
+  | where ActionType in ("CreateRemoteThreadApiCall","ProcessTampering","ReadProcessMemoryApiCall","QueueUserApcRemoteApiCall")
+  | summarize c = count() | project c > 0);
+
+let HasImageLoadTelemetry = toscalar(
+  DeviceImageLoadEvents
+  | where Timestamp >= ago(lookback)
+  | summarize c = count() | project c > 0);
+
+let HasNetworkTelemetry = toscalar(
+  DeviceNetworkEvents
+  | where Timestamp >= ago(lookback)
+  | summarize c = count() | project c > 0);
+
+// ----------------------------------------------------------------------------
+// PHASE 1 - Abnormal process tree (trusted parent -> LOLBin).  [D1] the anchor.
+// ----------------------------------------------------------------------------
+let SuspiciousSpawn =
+DeviceProcessEvents
+| where Timestamp >= ago(lookback)
+| where ActionType == "ProcessCreated"
+| where FileName in~ (ExecutionLOLBins)
+| where InitiatingProcessFileName in~ (TrustedParents)
+// [D4] one documented carve-out: Chrome's own updater self-spawn is not an attack.
+| where not (InitiatingProcessFileName == "chrome.exe" and InitiatingProcessCommandLine has "update")
+| extend CmdLower = tolower(ProcessCommandLine)
+| project
+    SpawnTime = Timestamp,
+    DeviceId, DeviceName, ReportId,
+    LolbinPid = ProcessId,
+    Lolbin    = FileName,
+    LolbinCmd = ProcessCommandLine,
+    LolbinFolder = InitiatingProcessFolderPath,
+    Parent    = InitiatingProcessFileName,
+    ParentCmd = InitiatingProcessCommandLine,
+    User      = InitiatingProcessAccountName,
+    ParentPid = InitiatingProcessId,
+    // command-line reinforcement computed here so it is available to scoring
+    HasEncoded = iff(CmdLower has_any (" -enc"," -e "," -ec ","encodedcommand","frombase64string","iex ","invoke-expression","downloadstring","downloaddata"), 1, 0);
+
+// ----------------------------------------------------------------------------
+// PHASE 2 - Injection evidence.  [FIX-1] DeviceEvents, correct ActionTypes.
+//   Injector = InitiatingProcessId. Correlated to the LOLBin PID in Phase 1.
+// ----------------------------------------------------------------------------
+let InjectionEvidence =
+DeviceEvents
+| where Timestamp >= ago(lookback)
+| where ActionType in ("CreateRemoteThreadApiCall","ProcessTampering","ReadProcessMemoryApiCall","QueueUserApcRemoteApiCall")
+| summarize
+    FirstInjectTime = min(Timestamp),
+    InjectActions   = make_set(ActionType, 10)
+  by DeviceId, InjectorPid = InitiatingProcessId;
+
+// ----------------------------------------------------------------------------
+// PHASE 3 - DLL sideload.  [FIX-2] unsigned/odd module from a writable path,
+//   loaded by the LOLBin. (Not reflective loading - see header.)
+//   NOTE: FileSignatureStatus/Signer availability varies on DeviceImageLoadEvents;
+//   for a hard unsigned-check, join DeviceFileCertificateInfo on SHA1. The writable
+//   path alone is already an abnormal load location for an execution-chain LOLBin.
+// ----------------------------------------------------------------------------
+let SideloadEvidence =
+DeviceImageLoadEvents
+| where Timestamp >= ago(lookback)
+| where InitiatingProcessFileName in~ (ExecutionLOLBins)
+| where FolderPath has_any (WritableUserPaths)
+| extend Sig = tostring(FileSignatureStatus)
+| extend Unsigned = iff(isempty(Sig) or Sig !~ "Signed", 1, 0)
+| summarize
+    FirstLoadTime   = min(Timestamp),
+    LoadCount       = count(),
+    AnyUnsigned     = max(Unsigned),
+    SampleModules   = make_set(FileName, 5),
+    SampleLoadPaths = make_set(FolderPath, 5),
+    SampleSHA1      = make_set(SHA1, 5)
+  by DeviceId, LoaderPid = InitiatingProcessId;
+
+// ----------------------------------------------------------------------------
+// PHASE 4 - Beacon / outbound comms from the LOLBin PID.
+// ----------------------------------------------------------------------------
+let BeaconEvidence =
+DeviceNetworkEvents
+| where Timestamp >= ago(lookback)
+| where ActionType in ("ConnectionSuccess","ConnectionAttempt")
+| summarize
+    FirstNetTime = min(Timestamp),
+    NetCount     = count(),
+    Ports        = make_set(toint(RemotePort), 10),
+    RemoteIPs    = make_set(tostring(RemoteIP), 10),
+    RemoteUrls   = make_set(tostring(RemoteUrl), 10)
+  by DeviceId, ProcPid = InitiatingProcessId;
+
+// ----------------------------------------------------------------------------
+// CORRELATION & SCORING (D3 leftouter reinforcement; D8 base 55 / threshold 75;
+//   capability-aware: only enforce a correlation window where the capability exists).
+// ----------------------------------------------------------------------------
+SuspiciousSpawn
+// --- Injection (leftouter; timing enforced only if capability present) ---
+| join kind=leftouter (InjectionEvidence) on DeviceId, $left.LolbinPid == $right.InjectorPid
+| where HasInjectionTelemetry == false
+     or isempty(tostring(InjectActions))
+     or (isnotempty(FirstInjectTime) and FirstInjectTime between (SpawnTime .. SpawnTime + ChainWindow))
+| extend HasInjection = iff(HasInjectionTelemetry and isnotempty(FirstInjectTime), 1, 0)
+// --- Sideload (leftouter; timing enforced only if capability present) ---
+| join kind=leftouter (SideloadEvidence) on DeviceId, $left.LolbinPid == $right.LoaderPid
+| where HasImageLoadTelemetry == false
+     or isempty(FirstLoadTime)
+     or (FirstLoadTime between (SpawnTime .. SpawnTime + ChainWindow))
+| extend HasSideload = iff(HasImageLoadTelemetry and isnotempty(FirstLoadTime), 1, 0)
+// --- Beacon (leftouter; timing enforced only if capability present) ---
+| join kind=leftouter (BeaconEvidence) on DeviceId, $left.LolbinPid == $right.ProcPid
+| where HasNetworkTelemetry == false
+     or isempty(FirstNetTime)
+     or (FirstNetTime between (SpawnTime .. SpawnTime + BeaconWindow))
+| extend HasBeacon = iff(HasNetworkTelemetry and isnotempty(FirstNetTime), 1, 0)
+| extend HasSuspPort = iff(HasBeacon == 1 and array_length(set_intersect(Ports, SuspiciousPorts)) > 0, 1, 0)
+| extend FromWritable = iff(tolower(tostring(LolbinFolder)) has_any (WritableUserPaths), 1, 0)
+
+// Scoring: anchor + reinforcement. Injection is weighted to reach CRITICAL alone,
+// because confirmed cross-process injection off an abnormal LOLBin spawn is high-conf.
+| extend RawScore = BaseScore
+    + iif(HasInjection == 1, 40, 0)     // confirmed injection/tampering (DeviceEvents)
+    + iif(HasSideload  == 1, 20, 0)     // unsigned/odd module from writable path
+    + iif(AnyUnsigned  == 1, 10, 0)     // and it was actually unsigned
+    + iif(HasBeacon    == 1, 10, 0)     // rapid post-spawn outbound
+    + iif(HasSuspPort  == 1, 10, 0)     // to a known C2-default port
+    + iif(HasEncoded   == 1, 15, 0)     // encoded / download command line
+    + iif(FromWritable == 1, 10, 0)     // LOLBin itself from a writable path
+| extend RiskScore = max_of(RawScore, 0)   // [D8] clamp at 0
+| where RiskScore >= Threshold
+| extend Severity = iff(RiskScore >= 95, "CRITICAL", "HIGH")
+
+// Capability visibility note - a 'false' is a blind spot to state, not an all-clear.
+| extend CapabilityNote = strcat(
+    "Capabilities: Injection=", tostring(HasInjectionTelemetry),
+    " ImageLoad=", tostring(HasImageLoadTelemetry),
+    " Network=", tostring(HasNetworkTelemetry),
+    iff(HasInjectionTelemetry, "", " [WARNING: no injection telemetry - injection cannot be confirmed or ruled out]"))
+
+| extend HunterDirective = strcat(
+    "ACTION: ", Severity, " evasive execution chain | HOST=", DeviceName,
+    " | ", Parent, " -> ", Lolbin, " (pid ", tostring(LolbinPid), ")",
+    iff(HasInjection == 1, strcat(" | INJECTION ", tostring(InjectActions)), ""),
+    iff(HasSideload  == 1, strcat(" | SIDELOAD ", tostring(SampleModules)), ""),
+    iff(HasBeacon    == 1, strcat(" | OUTBOUND ", tostring(RemoteIPs)), ""),
+    " | PIVOT: review the LOLBin command line and parent; if injection, isolate host and capture memory; ",
+    "validate any sideloaded module (signer/origin via DeviceFileCertificateInfo); enrich outbound IPs; ",
+    "hunt follow-on persistence and credential access. ", CapabilityNote)
+
+| project
+    Timestamp = SpawnTime, DeviceId, DeviceName, ReportId,   // [D9] entity + time + report
+    Severity, RiskScore, CapabilityNote,
+    Parent, ParentCmd, Lolbin, LolbinCmd, User,
+    HasInjection, InjectActions,
+    HasSideload, AnyUnsigned, SampleModules, SampleLoadPaths, SampleSHA1,
+    HasBeacon, HasSuspPort, NetCount, Ports, RemoteIPs, RemoteUrls,
+    HunterDirective
+| order by RiskScore desc, Timestamp desc

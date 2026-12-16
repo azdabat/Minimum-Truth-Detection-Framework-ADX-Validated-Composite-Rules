@@ -55,9 +55,9 @@ flagged, not hidden.
 - [Rundll32 Proxy Execution](https://github.com/azdabat/MTDF-Detection-Tests/tree/main/detections/execution/rundll32_proxy_execution) — 11 fixtures; substrate + LOLBAS intent primitives
 - [LSASS Credential Theft](https://github.com/azdabat/MTDF-Detection-Tests/tree/main/detections/credential_access/lsass_credential_theft) — effect-based GrantedAccess-mask convergence
 
-## Novel-threat detections
+## Novel-threat detections (tested)
 
-- [MTDF-Novel-Threats](https://github.com/azdabat/MTDF-Novel-Threats) — LLM-agent / prompt-injection detection POCs (MITRE ATLAS-aligned)
+- [MTDF-Novel-Threats](https://github.com/azdabat/MTDF-Novel-Threats) — novel tradecraft detections: lab-captured telemetry, attack-surface matrices, tested KQL (Node.js harness). LLM-agent / prompt-injection, MITRE ATLAS-aligned.
 
 ## 🛡️ Detection Coverage & Roadmap
 

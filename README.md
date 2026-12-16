@@ -24,6 +24,41 @@
 
 ---
 
+# NOTE — rule status
+
+Two kinds of rule live under this framework — check each rule's `detection.yml`
+(`maturity:`) and header to tell which is which:
+
+- **Scaffolded / early-stage POC** — framework structure in place, not yet
+  through the full test loop. Expect gaps; treat as work-in-progress.
+- **Pipeline-validated** — carried through the CI test pipeline below with
+  passing fixture tests. Still hardened iteratively, but each gap is found,
+  fixed and re-committed rather than left unknown.
+
+## Scoring pipeline
+
+Up/down scoring is not hand-tuned once and frozen. It is iterated through CI:
+
+Attack telemetry (OTRF Security-Datasets, Sysmon captures)
+  -> MDE-schema fixtures
+  -> ADX / Kusto Explorer (Kustainer emulator)
+  -> CI/CD pipeline (lint -> semantic check -> fixture tests)
+  -> iteration / gap analysis
+  -> re-commits
+
+Known blind spots are documented in each rule's header and detection.yml —
+flagged, not hidden.
+
+## Pipeline-validated rules (passing fixture tests)
+
+- [All tested detections](https://github.com/azdabat/MTDF-Detection-Tests/tree/main/detections)
+- [Rundll32 Proxy Execution](https://github.com/azdabat/MTDF-Detection-Tests/tree/main/detections/execution/rundll32_proxy_execution) — 11 fixtures; substrate + LOLBAS intent primitives
+- [LSASS Credential Theft](https://github.com/azdabat/MTDF-Detection-Tests/tree/main/detections/credential_access/lsass_credential_theft) — effect-based GrantedAccess-mask convergence
+
+## Novel-threat detections
+
+- [MTDF-Novel-Threats](https://github.com/azdabat/MTDF-Novel-Threats) — LLM-agent / prompt-injection detection POCs (MITRE ATLAS-aligned)
+
 ## 🛡️ Detection Coverage & Roadmap
 
 A day-one SOC baseline across **14 ATT&CK attack-vector domains**, graded against **112 built composites + 140 POC hunts**. Status is honest — most primaries are threat-modelled and fire; 🔄 means fine-tuning is in progress, ✅ means ADX-validated. Explore it interactively on the **[Live Coverage Matrix](https://azdabat.github.io/Minimum-Truth-Detection-Framework-ADX-Validated-Composite-Rules/MITRE-MATRIX.html)** (the **✅ SOC Baseline** tab).

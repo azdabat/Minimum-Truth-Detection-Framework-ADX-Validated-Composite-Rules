@@ -76,7 +76,7 @@ testable, and honest about their limits. Full text: [docs/doctrine.md](docs/doct
 
 | # | Principle |
 |---|-----------|
-| D1 | One minimum-truth anchor per composite |
+| D1 | One minimum-truth anchor per composite * Substrate First Vs Intent Based Substrate anchors |
 | D2 | The anchor alone scores below threshold — truth doesn't alert by itself |
 | D3 | Reinforcement is evidence (leftouter/flags), never a mandatory dependency |
 | D4 | Down-score noise; never hard-exclude, never on attacker-controlled text |
